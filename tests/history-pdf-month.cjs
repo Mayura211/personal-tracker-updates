@@ -24,9 +24,10 @@ const sleeps=[
 const before=JSON.stringify({studies,sleeps});
 let output;
 class PDF {
- constructor(){this.strings=[];}
- setFont(){} setFontSize(){} setDrawColor(){} line(){} addPage(){}
- text(value){this.strings.push(String(value));}
+ constructor(options){this.strings=[];this.pages=1;this.options=options;}
+ setFont(){} setFontSize(){} setDrawColor(){} setFillColor(){} setTextColor(){} setLineWidth(){} line(){} rect(){} roundedRect(){} addPage(){this.pages++;}
+ getTextWidth(v){return String(v).length*1.4;}
+ text(value,x,y){if(this.options.orientation==='portrait'){assert(y>=0&&y<=297);assert(x>=0&&x<=210);}this.strings.push(String(value));}
 }
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const fields={studyHistoryGroup:{value:'yearly'},sleepHistoryGroup:{value:'weekly'}};
@@ -36,7 +37,7 @@ const context=vm.createContext({
  hoursText:h=>String(h)+'h',today:()=> '2026-12-02',
  ptGroups:(rs,mode)=>{const out=new Map();for(const r of rs){const k=r.date.slice(0,mode==='yearly'?4:7);if(!out.has(k))out.set(k,[]);out.get(k).push(r);}return [...out];},
  ptGroupLabel:(k,m)=>k,
- savePdf:(doc,name)=>{output={name,text:doc.strings.join('\n')};},
+ savePdf:(doc,name)=>{output={name,text:doc.strings.join('\n'),pages:doc.pages,options:doc.options};},
  alert:message=>{throw new Error(message);}
 });
 vm.runInContext(source,context);
@@ -45,17 +46,17 @@ const run=(type,month)=>{
 };
 let r=run('study','2026-11');
 assert.equal(r.name,'study-history-2026-11.pdf');
-assert.match(r.text,/Selected month \(2026-11\) total: 3.5h \| 2 sessions/);
+assert.match(r.text,/3.5h/);assert.equal(r.pages,1);assert.equal(r.options.format,'a4');
 assert.match(r.text,/November only/);assert.match(r.text,/Last day/);
 assert.doesNotMatch(r.text,/Wrong year|Previous month|Next month|2025-11|2026-10|2026-12-01/);
 r=run('sleep','2026-11');
 assert.equal(r.name,'sleep-history-2026-11.pdf');
-assert.match(r.text,/Selected month \(2026-11\) total: 16.5h \| 2 nights/);
+assert.match(r.text,/16.5h/);assert.equal(r.pages,1);
 assert.match(r.text,/2026-11-01/);assert.match(r.text,/2026-11-30/);
 assert.doesNotMatch(r.text,/2025-11-01|2026-12-01/);
 r=run('study','2026-02');
 assert.match(r.text,/No records for 2026-02/);
-assert.match(r.text,/total: 0h \| 0 sessions/);
+assert.match(r.text,/0h/);assert.equal(r.pages,1);
 r=run('study',null);
 assert.match(r.text,/Wrong year/);assert.match(r.text,/Previous month/);assert.match(r.text,/Next month/);
 assert.equal(r.name,'study-history-yearly-2026-12-02.pdf');
@@ -64,4 +65,18 @@ assert.equal(context.ptHistoryPdfMonthKey('2026','13'),null);
 assert.equal(JSON.stringify({studies,sleeps}),before);
 assert.equal(fields.studyHistoryGroup.value,'yearly');
 assert.equal(fields.sleepHistoryGroup.value,'weekly');
-console.log('PASS: selected Study/Sleep month, year boundaries, monthly totals, empty month, all records, data unchanged.');
+// Stress test: 31 dates, 10 study sessions per date, and one sleep record per date.
+for(let day=1;day<=31;day++){
+ const date='2026-01-'+String(day).padStart(2,'0');
+ for(let j=0;j<10;j++)studies.push({date,subject:'Very long subject name '+j+' repeated many times',start:'10:00',end:'11:00',hours:1});
+ sleeps.push({date,start:'22:00',end:'06:00',hours:8,level:'normal'});
+}
+const stressBefore=JSON.stringify({studies,sleeps});
+r=run('study','2026-01');
+assert.equal(r.pages,1);assert.match(r.text,/310h/);assert.match(r.text,/Multiple/);
+for(let day=1;day<=31;day++)assert.match(r.text,new RegExp('2026-01-'+String(day).padStart(2,'0')));
+r=run('sleep','2026-01');
+assert.equal(r.pages,1);assert.match(r.text,/248h/);
+for(let day=1;day<=31;day++)assert.match(r.text,new RegExp('2026-01-'+String(day).padStart(2,'0')));
+assert.equal(JSON.stringify({studies,sleeps}),stressBefore);
+console.log('PASS: one-page selected-month Study/Sleep reports, 31 days and 310 study sessions, totals, empty month, all records, unchanged records.');

@@ -665,7 +665,7 @@ nav{flex-wrap:wrap}
 
 <dialog id="pt-history-pdf-dialog" class="habit-dialog" aria-labelledby="pt-history-pdf-title">
  <h2 id="pt-history-pdf-title" style="margin:0 0 10px;font-size:19px">Export PDF</h2>
- <p style="color:var(--muted);font-size:12px;line-height:1.6">Choose a month and year to export only that period. Saved records are not changed.</p>
+ <p style="color:var(--muted);font-size:12px;line-height:1.6">Choose a month and year for a one-page A4 daily summary. Saved records are not changed.</p>
  <form id="pt-history-pdf-form" onsubmit="event.preventDefault();ptConfirmHistoryPdf(false)">
   <div class="form-row">
    <label class="field">Month <select id="pt-history-pdf-month" required onchange="ptPreviewHistoryPdf()"></select></label>
@@ -2644,10 +2644,80 @@ function ptConfirmHistoryPdf(allRecords=false){
  dialog.close();
  exportHistoryPDF(type,month);
 }
+// A selected month is always a one-page A4 portrait summary.
+// Aggregate by recorded date (at most 31 rows); original sessions stay untouched.
+function ptExportMonthlyHistoryPDF(type,monthKey){
+ const isStudy=type==='study',rs=ptHistoryPdfRecords(isStudy?studies:sleeps,monthKey);
+ const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+ const total=sum(rs.map(r=>r.hours)),byDay=new Map();
+ for(const r of rs){
+  if(!byDay.has(r.date))byDay.set(r.date,[]);
+  byDay.get(r.date).push(r);
+ }
+ const dark=[37,61,44],green=[71,127,83],muted=[103,118,106],edge=[218,230,220],pale=[244,248,244];
+ function text(v,x,y,size=9,bold=false,colour=dark,align='left'){
+  doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...colour);
+  doc.text(String(v),x,y,{align});
+ }
+ function fit(v,width,size=8){
+  let a=String(v??'').replace(/\s+/g,' ').trim();
+  doc.setFont('helvetica','normal');doc.setFontSize(size);
+  if(doc.getTextWidth(a)<=width)return a;
+  while(a.length&&doc.getTextWidth(a+'...')>width)a=a.slice(0,-1);
+  return a+'...';
+ }
+ doc.setFillColor(...dark);doc.rect(0,0,210,30,'F');
+ text(isStudy?'MONTHLY STUDY REPORT':'MONTHLY SLEEP REPORT',12,13,17,true,[255,255,255]);
+ text(ptGroupLabel(monthKey,'monthly'),198,13,11,true,[255,255,255],'right');
+ text('Personal Tracker PRO | '+fit(ptCurrentUser||'Guest',95,8),12,23,8,false,[235,243,236]);
+ const metrics=[
+  ['TOTAL TIME',hoursText(total)],
+  [isStudy?'SESSIONS':'RECORDS',String(rs.length)],
+  [isStudy?'DAYS STUDIED':'DAYS RECORDED',String(byDay.size)],
+  [isStudy?'AVG / ACTIVE DAY':'AVG / RECORD',hoursText((isStudy?byDay.size:rs.length)?total/(isStudy?byDay.size:rs.length):0)]
+ ];
+ metrics.forEach(([label,value],i)=>{
+  const x=12+i*47;
+  doc.setFillColor(...pale);doc.setDrawColor(...edge);doc.roundedRect(x,36,45,19,2,2,'FD');
+  text(label,x+3,42,7,true,muted);
+  text(value,x+3,50,11,true);
+ });
+ text(isStudy?'DAILY STUDY SUMMARY':'DAILY SLEEP SUMMARY',12,64,10,true);
+ text('Selected month only',198,64,8,false,muted,'right');
+ const xs=isStudy?[12,39,104,133,163,198]:[12,42,75,109,151,198];
+ const heads=isStudy?['Date','Subjects','Start / end','Sessions','Total time']:['Date','Sleep','Wake','Duration','Category / count'];
+ doc.setFillColor(...green);doc.rect(12,68,186,7,'F');
+ heads.forEach((h,i)=>text(h,xs[i]+2,72.7,8,true,[255,255,255]));
+ let y=75;
+ const rowH=6.25;
+ [...byDay].forEach(([date,records],i)=>{
+  const dayTotal=sum(records.map(r=>r.hours)),one=records.length===1,r=records[0];
+  let cells;
+  if(isStudy){
+   const subjects=[...new Set(records.map(x=>x.subject||'General Study'))].join(', ');
+   cells=[date,subjects,one?String(r.start||'-')+' / '+String(r.end||'-'):'Multiple',String(records.length),hoursText(dayTotal)];
+  }else{
+   const level=r.level==='low'?'Low':r.level==='normal'?'Normal':r.level==='good'?'Good':'-';
+   cells=[date,one?(r.start||'-'):'Multiple',one?(r.end||'-'):'Multiple',hoursText(dayTotal),one?level:records.length+' records'];
+  }
+  if(i%2===0){doc.setFillColor(...pale);doc.rect(12,y,186,rowH,'F');}
+  cells.forEach((v,c)=>text(fit(v,xs[c+1]-xs[c]-4,8),xs[c]+2,y+4.2,8));
+  doc.setDrawColor(...edge);doc.setLineWidth(.15);doc.line(12,y+rowH,198,y+rowH);
+  y+=rowH;
+ });
+ if(!rs.length)text('No records for '+ptGroupLabel(monthKey,'monthly')+'.',14,83,9,false,muted);
+ // Up to 31 rows end at 268.75 mm; fixed footer remains inside A4.
+ text(isStudy?'Multiple sessions on one date are combined; long subject lists are shortened.':'Multiple records on one date are combined; duration is the recorded total.',12,279,7,false,muted);
+ doc.setDrawColor(...edge);doc.line(12,283,198,283);
+ text('Generated '+today(),12,289,8,false,muted);
+ text('Page 1 of 1',198,289,8,false,muted,'right');
+ savePdf(doc,type+'-history-'+monthKey+'.pdf');
+}
 function exportHistoryPDF(type,selectedMonth=null){
  if(!['study','sleep'].includes(type))return;
  if(selectedMonth!==null&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)){alert('Please select a valid month and year.');return;}
  if(!window.jspdf?.jsPDF){alert('PDF component unavailable.');return;}
+ if(selectedMonth!==null)return ptExportMonthlyHistoryPDF(type,selectedMonth);
  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
  const mode=selectedMonth!==null?'monthly':$(type+'HistoryGroup').value;
  const rs=ptHistoryPdfRecords(type==='study'?studies:sleeps,selectedMonth);
