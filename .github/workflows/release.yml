@@ -57,6 +57,8 @@ jobs:
           subprocess.run(['node', '--check', '-'], input='const $=id=>document.getElementById(id);'+script, text=True, encoding='utf-8', check=True)
       - name: Test monthly Study and Sleep PDF exports
         run: node tests/history-pdf-month.cjs
+      - name: Test Habit PDF layout and real PDF generation
+        run: node tests/habit-pdf-layout.cjs
       - name: Install build dependencies
         run: python -m pip install -r requirements.txt
       - name: Build application

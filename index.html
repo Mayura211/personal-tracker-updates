@@ -2036,10 +2036,10 @@ function exportHabitPDF(){
   fill([255,255,255]);stroke(edge);doc.setLineWidth(.28);doc.roundedRect(x,y,w,h,3,3,'FD');
  }
  function stat(x,label,value,note){
-  panel(x,42,63.5,28);
-  fg(muted);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(label.toUpperCase(),x+5,50);
-  fg(dark);doc.setFontSize(16);doc.text(String(value),x+5,60);
-  fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7.3);doc.text(note,x+5,66);
+  panel(x,31,63.5,23);
+  fg(muted);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text(label.toUpperCase(),x+5,37);
+  fg(dark);doc.setFontSize(15);doc.text(String(value),x+5,45);
+  fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text(note,x+5,50);
  }
  function shorten(label,width,fontSize){
   doc.setFont('helvetica','normal');doc.setFontSize(fontSize);
@@ -2050,23 +2050,31 @@ function exportHabitPDF(){
  }
  // Header, month and statistics.
  fill(paper);doc.rect(0,0,297,210,'F');
- fill(dark);doc.rect(0,0,297,35,'F');
- fill(green);doc.rect(0,33,297,2,'F');
- fg([255,255,255]);doc.setFont('helvetica','bold');doc.setFontSize(19);doc.text('PERSONAL TRACKER',13,16);
- doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('MONTHLY HABIT PERFORMANCE REPORT',13,24);
- doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(period,284,16,{align:'right'});
- doc.setFont('helvetica','normal');doc.setFontSize(8.3);doc.text('Account: '+(ptCurrentUser||'Guest'),284,24,{align:'right'});
+ fill(dark);doc.rect(0,0,297,26,'F');
+ fill(green);doc.rect(0,24.5,297,1.5,'F');
+ fg([255,255,255]);doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('PERSONAL TRACKER PRO',13,11);
+ doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('MONTHLY HABIT PERFORMANCE REPORT',13,19);
+ doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(period,284,11,{align:'right'});
+ const account=shorten('Account: '+(ptCurrentUser||'Guest'),100,8);
+ fg([255,255,255]);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(account,284,19,{align:'right'});
  stat(13,'Completed',done,'Completed checkmarks');
  stat(82,'Scheduled',possible,'Total scheduled checks');
  stat(151,'Completion',completion+'%','Overall monthly rate');
  stat(220,'Habits',habits.length,'Habits in this month');
 
  // Full-width performance chart (vector artwork).
- panel(13,76,271,72);
- text('DAILY HABIT PERFORMANCE (THIS MONTH)',20,87,11,true);
+ panel(13,59,271,65);
+ text('DAILY HABIT PERFORMANCE',20,68,10,true);
  fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7.8);
- doc.text('View: '+(mode==='both'?'Bar + Line':mode==='bar'?'Bar only':'Line only'),277,87,{align:'right'});
- const px=28,py=97,pw=244,ph=38,max=Math.max(1,habits.length);
+ doc.text('View: '+(mode==='both'?'Bar + Line':mode==='bar'?'Bar only':'Line only'),277,68,{align:'right'});
+ const px=28,py=79,pw=244,ph=32,max=Math.max(1,habits.length);
+ // Reference label lives in the chart key, not on top of plotted values.
+ if(habits.length){
+  stroke([68,143,87]);doc.setLineWidth(.45);doc.setLineDashPattern([1.8,1.2],0);
+  doc.line(20,73,29,73);doc.setLineDashPattern([],0);
+  text('Good Level '+ptChartPrefs.habitGoodPct+'%',31,74,7.5,true);
+ }
+ text('Habits completed',277,74,7.5,false,{align:'right'});
  const X=i=>px+(i+.5)*pw/days,Y=v=>py+ph-v/max*ph;
  const tickStep=Math.max(1,Math.ceil(max/4)),ticks=[];
  for(let v=0;v<=max;v+=tickStep)ticks.push(v);
@@ -2075,13 +2083,6 @@ function exportHabitPDF(){
   const y=Y(v);stroke([231,237,232]);doc.setLineWidth(.22);doc.line(px,y,px+pw,y);
   fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7);
   doc.text(String(v),px-3,y+2,{align:'right'});
- }
- if(habits.length){
-  const gy=Y(habits.length*ptChartPrefs.habitGoodPct/100);
-  stroke([68,143,87]);doc.setLineWidth(.6);doc.setLineDashPattern([2.2,2],0);
-  doc.line(px,gy,px+pw,gy);doc.setLineDashPattern([],0);
-  fg(green);doc.setFont('helvetica','bold');doc.setFontSize(7);
-  doc.text('Good level '+ptChartPrefs.habitGoodPct+'%',px+pw-1,gy-2,{align:'right'});
  }
  if(mode==='bar'||mode==='both'){
   fill([167,205,175]);stroke([111,156,117]);doc.setLineWidth(.15);
@@ -2100,18 +2101,26 @@ function exportHabitPDF(){
    if(dateKey(hYear,hMonth,i+1)<=cutoff)doc.circle(X(i),Y(v),.65,'F');
   });
  }
- for(let day=1;day<=days;day++)if(day===1||day===days||day%5===0){
-  fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7.1);
-  doc.text(String(day),X(day-1),141,{align:'center'});
+ // Draw the reference last so it stays visible above bars.
+ if(habits.length){
+  const gy=Y(habits.length*ptChartPrefs.habitGoodPct/100);
+  stroke([68,143,87]);doc.setLineWidth(.45);doc.setLineDashPattern([1.8,1.2],0);
+  doc.line(px,gy,px+pw,gy);doc.setLineDashPattern([],0);
  }
- fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7.1);
- doc.text('DAY OF MONTH',20,145);
- doc.text('Only elapsed days are plotted.',277,145,{align:'right'});
+ for(let day=1;day<=days;day++){
+  fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(6.8);
+  doc.text(String(day),X(day-1),115.8,{align:'center'});
+ }
+ fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(7);
+ doc.text('DAY OF MONTH',20,120.6);
+ doc.text('Only elapsed days are plotted.',277,120.6,{align:'right'});
 
- // Pie segments ranked by individual Days %, with a separate color for each habit.
- panel(13,153,271,39);
- text('HABIT DAYS %',19,160,8.7,true);
- const cx=39,cy=175,r=14;
+ // Give the pie and ranked legend independent space; labels never enter the legend.
+ panel(13,129,271,65);
+ text('HABIT DAYS %',19,137,10,true);
+ text('DAYS % BY HABIT (HIGHEST FIRST)',104,137,8.5,true);
+ stroke(edge);doc.setLineWidth(.22);doc.line(98,134,98,189);
+ const cx=54,cy=163,r=20;
  function drawSlice(angle,sweep,colorRgb){
   if(sweep<=0)return;
   const segments=[],steps=Math.max(8,Math.ceil(sweep/(Math.PI/90)));
@@ -2123,71 +2132,73 @@ function exportHabitPDF(){
   fill(colorRgb);doc.lines(segments,cx,cy,[1,1],'F',true);
  }
  let angle=-Math.PI/2;
- const smallSliceLabels=[];
+ const inside=[],smallSliceLabels=[];
  if(totalDaysPct>0){
   ranked.forEach(h=>{
    const sweep=2*Math.PI*h.daysPct/totalDaysPct;
    drawSlice(angle,sweep,h.color);
    if(h.daysPct>0){
     const midpoint=angle+sweep/2;
-    // Every active habit is labeled. Narrow slices get external leader lines.
-    if(h.pieWeight>=20){
-     fg([255,255,255]);doc.setFont('helvetica','bold');doc.setFontSize(7);
-     doc.text(h.daysPct+'%',cx+Math.cos(midpoint)*8.6,cy+Math.sin(midpoint)*8.6+1.7,{align:'center'});
-    }else{
-     smallSliceLabels.push({value:h.daysPct+'%',angle:midpoint,color:h.color});
-    }
+    const label={value:h.daysPct+'%',angle:midpoint,color:h.color};
+    if(h.pieWeight>=12)inside.push(label);
+    else smallSliceLabels.push(label);
    }
    angle+=sweep;
   });
-  // Keep percentages readable even when 6+ habits divide the pie.
+  // All wedges are drawn first: no later wedge can cover a label.
+  inside.forEach(h=>{
+   const lum=(h.color[0]*299+h.color[1]*587+h.color[2]*114)/1000;
+   fg(lum>155?[28,42,32]:[255,255,255]);
+   doc.setFont('helvetica','bold');doc.setFontSize(8);
+   doc.text(h.value,cx+Math.cos(h.angle)*13,cy+Math.sin(h.angle)*13+1,{align:'center'});
+  });
   for(const side of ['left','right']){
    const items=smallSliceLabels.filter(h=>(Math.cos(h.angle)>=0?'right':'left')===side)
     .sort((a,b)=>Math.sin(a.angle)-Math.sin(b.angle));
-   const gap=items.length>9?2.45:items.length>6?3.25:4.65;
-   const startY=175.3-(items.length-1)*gap/2;
+   // Dense pies rely on the complete color legend rather than overlapping callouts.
+   if(items.length>10)continue;
+   const gap=items.length>7?4:5;
+   const startY=cy-(items.length-1)*gap/2;
    items.forEach((h,i)=>{
     const labelY=startY+i*gap;
     const tipX=cx+Math.cos(h.angle)*r,tipY=cy+Math.sin(h.angle)*r;
-    const elbowX=side==='right'?54:24;
-    stroke(h.color);doc.setLineWidth(.33);
-    doc.line(tipX,tipY,elbowX,labelY);
-    fill(h.color);doc.circle(tipX,tipY,.55,'F');
-    fg(h.color);doc.setFont('helvetica','bold');doc.setFontSize(items.length>9?5.4:6.9);
-    doc.text(h.value,side==='right'?55:23,labelY+1.7,{align:side==='right'?'left':'right'});
+    const bendX=side==='right'?77:31,endX=side==='right'?81:27;
+    stroke(h.color);doc.setLineWidth(.25);
+    doc.line(tipX,tipY,bendX,labelY);doc.line(bendX,labelY,endX,labelY);
+    fg(ink);doc.setFont('helvetica','bold');doc.setFontSize(7.2);
+    doc.text(h.value,side==='right'?82:26,labelY+1,{align:side==='right'?'left':'right'});
    });
   }
  }else{
   fill([224,232,226]);doc.circle(cx,cy,r,'F');
-  fg(muted);doc.setFont('helvetica','bold');doc.setFontSize(6.5);
-  doc.text('NO DATA',cx,cy+2,{align:'center'});
+  fg(muted);doc.setFont('helvetica','bold');doc.setFontSize(7);
+  doc.text('NO COMPLETIONS',cx,cy+1,{align:'center'});
  }
- stroke([255,255,255]);doc.setLineWidth(.5);doc.circle(cx,cy,r,'S');
+ stroke([255,255,255]);doc.setLineWidth(.35);doc.circle(cx,cy,r,'S');
+ text('Slice sizes are relative to Days %.',54,189,6.6,false,{align:'center'});
 
- // Ranked color legend: every habit is included, including habits with 0 completed checks.
- text('DAYS % BY HABIT (HIGHEST FIRST)',66,161,8.5,true);
+ // Each habit's actual Days % is printed in the color-key, including zeroes.
  if(!ranked.length){
-  text('No habits are configured for this month.',66,176,9);
+  text('No habits configured for this month.',104,153,9);
  }else{
   const count=ranked.length;
-  const columnCount=Math.max(2,Math.ceil(count/6)),rows=Math.ceil(count/columnCount);
-  const x0=66,totalWidth=214,columnW=totalWidth/columnCount;
-  const rowStep=rows<=1?0:Math.min(5.1,22/(rows-1));
-  const size=columnW>=75?8.1:columnW>=55?7.3:columnW>=40?6.6:Math.max(4.8,6.1);
+  const columnCount=Math.max(2,Math.ceil(count/10)),rows=Math.ceil(count/columnCount);
+  const x0=104,totalWidth=174,columnW=totalWidth/columnCount;
+  const rowStep=Math.min(5,46/Math.max(1,rows-1));
+  const size=columnW>=75?8.1:columnW>=50?7.2:columnW>=36?6.4:5.4;
   ranked.forEach((habit,i)=>{
    const col=Math.floor(i/rows),row=i%rows;
-   const x=x0+col*columnW,y=167+row*rowStep;
+   const x=x0+col*columnW,y=143+row*rowStep;
    const percent=habit.daysPct+'%';
-   fill(habit.color);doc.roundedRect(x,y-3.2,3.5,3.5,.55,.55,'F');
+   fill(habit.color);doc.roundedRect(x,y-2.8,2.8,2.8,.45,.45,'F');
    fg(ink);doc.setFont('helvetica','bold');doc.setFontSize(size);
-   doc.text(percent,x+columnW-2,y,{align:'right'});
-   doc.setFont('helvetica','normal');
+   doc.text(percent,x+columnW-1.8,y,{align:'right'});
    const pctWidth=doc.getTextWidth(percent);
-   const nameWidth=Math.max(2,columnW-9-pctWidth);
-   doc.text(shorten(habit.name,nameWidth,size),x+5,y);
+   const nameWidth=Math.max(0,columnW-8-pctWidth);
+   if(nameWidth>3)doc.text(shorten(habit.name,nameWidth,size),x+4.2,y);
   });
  }
-
+ 
  // One-page footer; the legend is the checklist's exact Days % (not a sum-to-100 share).
  stroke(edge);doc.setLineWidth(.3);doc.line(13,197,284,197);
  fg(muted);doc.setFont('helvetica','normal');doc.setFontSize(8);
