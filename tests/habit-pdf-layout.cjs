@@ -4,7 +4,7 @@ const html=fs.readFileSync('index.html','utf8');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(x=>x[1]);
 const lib=scripts.find(x=>x.includes('jsPDF - PDF Document creation from JavaScript'));
 assert(lib);
-const sandbox={console,atob,btoa,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,setTimeout,clearTimeout};
+const sandbox={console,atob,btoa,TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,setTimeout,clearTimeout,navigator:{userAgent:'Node.js'}};
 sandbox.self=sandbox; sandbox.window=sandbox;
 vm.createContext(sandbox);vm.runInContext(lib,sandbox);
 const RealPDF=sandbox.jspdf.jsPDF;
