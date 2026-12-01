@@ -663,6 +663,23 @@ nav{flex-wrap:wrap}
 </head>
 <body>
 
+<dialog id="pt-history-pdf-dialog" class="habit-dialog" aria-labelledby="pt-history-pdf-title">
+ <h2 id="pt-history-pdf-title" style="margin:0 0 10px;font-size:19px">Export PDF</h2>
+ <p style="color:var(--muted);font-size:12px;line-height:1.6">Choose a month and year to export only that period. Saved records are not changed.</p>
+ <form id="pt-history-pdf-form" onsubmit="event.preventDefault();ptConfirmHistoryPdf(false)">
+  <div class="form-row">
+   <label class="field">Month <select id="pt-history-pdf-month" required onchange="ptPreviewHistoryPdf()"></select></label>
+   <label class="field">Year <select id="pt-history-pdf-year" required onchange="ptPreviewHistoryPdf()"></select></label>
+  </div>
+  <p id="pt-history-pdf-preview" role="status" aria-live="polite" style="font-size:12px;color:var(--green);background:var(--s2);padding:12px;border-radius:9px"></p>
+  <div class="group" style="margin-top:16px;justify-content:flex-end">
+   <button type="button" onclick="document.getElementById('pt-history-pdf-dialog').close()">Cancel</button>
+   <button type="button" onclick="ptConfirmHistoryPdf(true)">All Records</button>
+   <button class="primary" type="submit">Export Selected Month</button>
+  </div>
+ </form>
+</dialog>
+
 <dialog id="habitEditor" class="habit-dialog">
  <form id="habitEditorForm">
   <h2 id="habitEditorTitle">New habit</h2>
@@ -859,7 +876,7 @@ nav{flex-wrap:wrap}
  </div>
 
  <div class="card section-gap">
-  <div class="history-heading"><div class="card-title">Study History</div><div class="group"><select id="studyHistoryGroup" onchange="renderStudyHistory()"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select><button onclick="exportHistoryPDF('study')">Export PDF</button></div></div><div id="studyHistorySummary" class="history-summary"></div><div id="studyHistoryGroups"></div><table hidden><tbody id="studyRecords"></tbody></table>
+  <div class="history-heading"><div class="card-title">Study History</div><div class="group"><select id="studyHistoryGroup" onchange="renderStudyHistory()"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select><button onclick="ptOpenHistoryPdf('study')">Export PDF</button></div></div><div id="studyHistorySummary" class="history-summary"></div><div id="studyHistoryGroups"></div><table hidden><tbody id="studyRecords"></tbody></table>
  </div>
 </section>
 
@@ -945,7 +962,7 @@ nav{flex-wrap:wrap}
  </div>
 
  <div class="card section-gap">
-  <div class="history-heading"><div class="card-title">Sleep History</div><div class="group"><select id="sleepHistoryGroup" onchange="renderSleepHistory()"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select><button onclick="exportHistoryPDF('sleep')">Export PDF</button></div></div><div id="sleepHistorySummary" class="history-summary"></div><div id="sleepHistoryGroups"></div><table hidden><tbody id="sleepRecords"></tbody></table>
+  <div class="history-heading"><div class="card-title">Sleep History</div><div class="group"><select id="sleepHistoryGroup" onchange="renderSleepHistory()"><option value="weekly">Weekly</option><option value="monthly" selected>Monthly</option><option value="yearly">Yearly</option></select><button onclick="ptOpenHistoryPdf('sleep')">Export PDF</button></div></div><div id="sleepHistorySummary" class="history-summary"></div><div id="sleepHistoryGroups"></div><table hidden><tbody id="sleepRecords"></tbody></table>
  </div>
 </section>
 
@@ -2579,22 +2596,72 @@ exportData=function(){
  });
 };
 
-function exportHistoryPDF(type){
+// PDF-only month selection. Never modify stored records or page filters.
+function ptHistoryPdfRecords(records,selectedMonth=null){
+ return records.filter(record=>selectedMonth===null || record.date.slice(0,7)===selectedMonth)
+  .sort((a,b)=>a.date.localeCompare(b.date));
+}
+function ptHistoryPdfMonthKey(year,month){
+ if(!/^\d{4}$/.test(String(year))||!Number.isInteger(Number(month))||Number(month)<1||Number(month)>12||String(month).trim()==='')return null;
+ return String(year)+'-'+String(Number(month)).padStart(2,'0');
+}
+function ptOpenHistoryPdf(type){
+ if(!['study','sleep'].includes(type))return;
+ const dialog=$('pt-history-pdf-dialog'),records=type==='study'?studies:sleeps;
+ const currentYear=new Date().getFullYear();
+ const selectedYear=Number($(type+'Year').value)||currentYear;
+ const selectedMonth=Number($(type+'Month').value);
+ dialog.dataset.type=type;
+ $('pt-history-pdf-title').textContent=type==='study'?'Export Study PDF':'Export Sleep PDF';
+ const month=$('pt-history-pdf-month'),year=$('pt-history-pdf-year');
+ month.replaceChildren(...monthNames.map((name,index)=>new Option(name,String(index+1))));
+ const years=new Set([currentYear,selectedYear]);
+ for(let y=currentYear-3;y<=currentYear+3;y++)years.add(y);
+ records.forEach(record=>{
+  const y=Number(record.date.slice(0,4));
+  if(Number.isInteger(y)&&y>=1000&&y<=9999)years.add(y);
+ });
+ year.replaceChildren(...[...years].sort((a,b)=>b-a).map(y=>new Option(String(y),String(y))));
+ year.value=String(selectedYear);
+ month.value=String(Number.isInteger(selectedMonth)&&selectedMonth>=0&&selectedMonth<12?selectedMonth+1:new Date().getMonth()+1);
+ ptPreviewHistoryPdf();
+ dialog.showModal();
+}
+function ptSelectedHistoryPdfMonth(){
+ return ptHistoryPdfMonthKey($('pt-history-pdf-year').value,$('pt-history-pdf-month').value);
+}
+function ptPreviewHistoryPdf(){
+ const type=$('pt-history-pdf-dialog').dataset.type,month=ptSelectedHistoryPdfMonth();
+ if(!month||!['study','sleep'].includes(type))return;
+ const rs=ptHistoryPdfRecords(type==='study'?studies:sleeps,month);
+ $('pt-history-pdf-preview').textContent=rs.length+' '+(type==='study'?'study sessions':'sleep records')+' | Total: '+hoursText(sum(rs.map(x=>x.hours)));
+}
+function ptConfirmHistoryPdf(allRecords=false){
+ const dialog=$('pt-history-pdf-dialog'),type=dialog.dataset.type;
+ if(!['study','sleep'].includes(type)||!ptCurrentUser)return;
+ const month=allRecords?null:ptSelectedHistoryPdfMonth();
+ if(!allRecords&&!month){alert('Please select a valid month and year.');return;}
+ dialog.close();
+ exportHistoryPDF(type,month);
+}
+function exportHistoryPDF(type,selectedMonth=null){
+ if(!['study','sleep'].includes(type))return;
+ if(selectedMonth!==null&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth)){alert('Please select a valid month and year.');return;}
  if(!window.jspdf?.jsPDF){alert('PDF component unavailable.');return;}
  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
- const mode=$(type+'HistoryGroup').value;
- const rs=[...(type==='study'?studies:sleeps)].sort((a,b)=>a.date.localeCompare(b.date));
+ const mode=selectedMonth!==null?'monthly':$(type+'HistoryGroup').value;
+ const rs=ptHistoryPdfRecords(type==='study'?studies:sleeps,selectedMonth);
  const groups=ptGroups(rs,mode),grandTotal=sum(rs.map(x=>x.hours));
- const monthKey=today().slice(0,7);
+ const monthKey=selectedMonth||today().slice(0,7);
  const currentTotal=sum(rs.filter(x=>x.date.slice(0,7)===monthKey).map(x=>x.hours));
  let y=38;
  function header(){
   doc.setFont(undefined,'normal');doc.setFontSize(16);
   doc.text(type==='study'?'Study History Report':'Sleep History Report',14,15);
   doc.setFontSize(9);
-  doc.text('Account: '+ptCurrentUser+' | Group: '+mode+' | Generated: '+new Date().toLocaleString(),14,22);
+  doc.text('Account: '+ptCurrentUser+' | '+(selectedMonth!==null?'Period: '+ptGroupLabel(selectedMonth,'monthly'):'Group: '+mode)+' | Generated: '+new Date().toLocaleString(),14,22);
   doc.setFont(undefined,'bold');
-  doc.text('All records total: '+hoursText(grandTotal)+'   |   This month ('+monthKey+') total: '+hoursText(currentTotal),14,29);
+  doc.text(selectedMonth!==null?'Selected month ('+monthKey+') total: '+hoursText(grandTotal)+' | '+rs.length+(type==='study'?' sessions':' nights'):'All records total: '+hoursText(grandTotal)+'   |   This month ('+monthKey+') total: '+hoursText(currentTotal),14,29);
  }
  function pageCheck(limit){if(y>limit){doc.addPage();header();y=38;}}
  function row(cells,widths,bold){
@@ -2605,7 +2672,7 @@ function exportHistoryPDF(type){
   doc.setDrawColor(225);doc.line(14,y+2,277,y+2);y+=7;
  }
  header();
- if(!groups.length){doc.setFontSize(10);doc.text('No records saved yet.',14,y);y+=10;}
+ if(!groups.length){doc.setFontSize(10);doc.text(selectedMonth!==null?'No records for '+ptGroupLabel(selectedMonth,'monthly')+'.':'No records saved yet.',14,y);y+=10;}
  groups.forEach(([key,records])=>{
   pageCheck(177);
   const total=sum(records.map(x=>x.hours));
@@ -2637,7 +2704,7 @@ function exportHistoryPDF(type){
   doc.text(month+'  |  Total: '+hoursText(entry.hours)+'  |  '+entry.count+(type==='study'?' sessions':' nights'),14,y);
   y+=7;
  });
- savePdf(doc,type+'-history-'+mode+'-'+today()+'.pdf');
+ savePdf(doc,selectedMonth!==null?type+'-history-'+selectedMonth+'.pdf':type+'-history-'+mode+'-'+today()+'.pdf');
 }
 const active= sessionStorage.getItem('pt_active_user');
 if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnterApp()}
