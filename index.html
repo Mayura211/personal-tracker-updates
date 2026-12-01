@@ -2132,7 +2132,8 @@ function exportHabitPDF(){
   fill(colorRgb);doc.lines(segments,cx,cy,[1,1],'F',true);
  }
  let angle=-Math.PI/2;
- const inside=[],smallSliceLabels=[];
+ const inside=[];
+ const smallSliceLabels=[];
  if(totalDaysPct>0){
   ranked.forEach(h=>{
    const sweep=2*Math.PI*h.daysPct/totalDaysPct;
