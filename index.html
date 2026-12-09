@@ -659,6 +659,25 @@ nav{flex-wrap:wrap}
  #habits .toolbar>.group:last-child button,#habits .toolbar>.group:last-child .btn{flex:1}
 }
 
+
+/* Habit-only notes and optional priorities; existing charts and themes unchanged. */
+#habits .habit-name,#habits .cell{height:44px}
+#habits .habit-name{gap:4px}
+#habits .habit-name .name{flex:1;min-width:0;width:auto}
+#habits .pt-must-marker{font-size:12px;color:#b8872e;flex:none;line-height:1}
+#habits .pt-note-cell{flex-direction:column;gap:2px}
+#habits .pt-note-btn{display:grid;place-items:center;width:19px;height:16px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--muted);font-size:12px;line-height:1;cursor:pointer}
+#habits .pt-note-btn.has-note{background:var(--sage);color:var(--green);border-color:var(--line)}
+#habits .pt-note-btn:hover,#habits .pt-note-btn:focus-visible{border-color:var(--accent);color:var(--green);outline:none}
+#habits .pt-note-legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:11px;margin:-3px 0 10px}
+.pt-must-option{display:flex;align-items:center;gap:9px;padding:10px;background:var(--s2);border:1px solid var(--line);border-radius:8px}
+.pt-must-option input{width:16px;height:16px;accent-color:var(--accent)}
+.pt-must-option small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+#pt-habit-note-dialog h2{margin:0 0 8px;font-size:18px}
+#pt-habit-note-context,.pt-note-help{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#pt-habit-note-text{box-sizing:border-box;width:100%;resize:vertical;min-height:100px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--s2);color:var(--dark);font:inherit}
+#pt-habit-note-error{color:var(--red);font-size:12px}
+
 </style>
 </head>
 <body>
@@ -680,12 +699,29 @@ nav{flex-wrap:wrap}
  </form>
 </dialog>
 
+<dialog id="pt-habit-note-dialog" class="habit-dialog" aria-labelledby="pt-habit-note-title">
+ <form id="pt-habit-note-form">
+  <h2 id="pt-habit-note-title">Daily habit note</h2>
+  <p id="pt-habit-note-context"></p>
+  <label class="field">Note
+   <textarea id="pt-habit-note-text" rows="5" maxlength="500" placeholder="Write a note for this habit and date..."></textarea>
+  </label>
+  <p class="pt-note-help">Up to 500 characters. Notes do not change completion status.</p>
+  <p id="pt-habit-note-error" role="alert"></p>
+  <div class="group">
+   <button type="submit" class="primary">Save note</button>
+   <button type="button" id="pt-habit-note-remove">Delete note</button>
+   <button type="button" onclick="document.getElementById('pt-habit-note-dialog').close()">Cancel</button>
+  </div>
+ </form>
+</dialog>
 <dialog id="habitEditor" class="habit-dialog">
  <form id="habitEditorForm">
   <h2 id="habitEditorTitle">New habit</h2>
   <label class="field">Habit name <input name="habitName" required></label>
   <label class="field">Monthly target days (up to scheduled days) <input name="target" type="number" min="1" max="31" required></label>
   <fieldset><legend>Scheduled days</legend><div id="habitWeekdays"></div></fieldset>
+  <label class="pt-must-option"><input type="checkbox" name="mustDo"> <span><b>Must Do</b><small>Mark this habit as essential.</small></span></label>
   <p id="habitEditorError" role="alert"></p>
   <div class="group"><button class="primary">Save habit</button><button type="button" onclick="document.getElementById('habitEditor').close()">Cancel</button></div>
  </form>
@@ -783,7 +819,7 @@ nav{flex-wrap:wrap}
  </div>
 
  <div class="card">
-  <div class="card-title">Daily Habit Checklist</div>
+  <div class="card-title">Daily Habit Checklist</div><div class="pt-note-legend"><span>★ Must Do (set in Edit habit)</span><span>＋ Add note · ▤ Saved note</span></div>
   <div id="lockBanner" class="lock-banner"></div>
   <div class="grid-scroll"><div class="habit-grid" id="habitGrid"></div></div>
   <div class="summary"><span>Completed this month</span><span id="hTotal">0 / 0</span></div>
@@ -1026,7 +1062,7 @@ function getMonthHabits(y,m,store=false){
  const key=`${y}-${pad2(m+1)}`;
  if(Object.hasOwn(habitsMap,key))return habitsMap[key];
  const previous=Object.keys(habitsMap).sort().filter(month=>month<key).pop();
- const habits=previous?habitsMap[previous].map(h=>({...h})):[
+ const habits=previous?habitsMap[previous].map(({dailyNotes,...h})=>({...h})):[
   {id:'1',name:'Drink Water',target:31},
   {id:'2',name:'Read a Book',target:20},
   {id:'3',name:'Journal',target:25},
@@ -1176,6 +1212,51 @@ function ptHabitDaysPercent(h,y,m){
 
 function addHabit(){openHabitEditor()}
 function editHabit(id){openHabitEditor(id)}
+// Notes live inside their existing per-month habit object, never in checkmarks.
+// The next month inherits priority but never the previous month's notes.
+function ptHabitNote(h,y,m,d){
+ const key=dateKey(y,m,d);
+ const value=h.dailyNotes&&typeof h.dailyNotes==='object'&&Object.hasOwn(h.dailyNotes,key)?h.dailyNotes[key]:'';
+ return typeof value==='string'?value:'';
+}
+function ptHabitNoteAllowed(h,y,m,d){
+ return !!h&&Number.isInteger(d)&&d>=1&&d<=monthDays(y,m)&&dateKey(y,m,d)<=today()&&scheduled(h,y,m,d);
+}
+function ptWriteHabitNote(h,y,m,d,value){
+ if(!ptHabitNoteAllowed(h,y,m,d)||typeof value!=='string'||value.length>500)return false;
+ const key=dateKey(y,m,d),notes={...(h.dailyNotes||{})},clean=value.trim();
+ if(clean)notes[key]=clean;else delete notes[key];
+ if(Object.keys(notes).length)h.dailyNotes=notes;else delete h.dailyNotes;
+ return true;
+}
+function ptOpenHabitNote(id,d){
+ const y=hYear,m=hMonth,account=ptCurrentUser;
+ const h=getMonthHabits(y,m).find(x=>String(x.id)===String(id));
+ if(!account||!ptHabitNoteAllowed(h,y,m,d))return;
+ const dialog=$('pt-habit-note-dialog'),input=$('pt-habit-note-text'),error=$('pt-habit-note-error');
+ $('pt-habit-note-title').textContent='Daily habit note';
+ $('pt-habit-note-context').textContent=h.name+' | '+dateKey(y,m,d);
+ input.value=ptHabitNote(h,y,m,d);error.textContent='';
+ $('pt-habit-note-remove').disabled=!input.value;
+ function save(value){
+  if(account!==ptCurrentUser||y!==hYear||m!==hMonth){dialog.close();return;}
+  const list=getMonthHabits(y,m),index=list.findIndex(x=>String(x.id)===String(id));
+  if(index<0||!ptHabitNoteAllowed(list[index],y,m,d)){dialog.close();return;}
+  const next={...list[index]};
+  if(!ptWriteHabitNote(next,y,m,d,value)){error.textContent='Notes must be 500 characters or fewer.';return;}
+  const key=dateKey(y,m,1).slice(0,7),existed=Object.hasOwn(habitsMap,key),previous=habitsMap[key];
+  habitsMap[key]=list.map((item,i)=>i===index?next:item);
+  try{ptPersist()}catch(e){
+   if(existed)habitsMap[key]=previous;else delete habitsMap[key];
+   error.textContent='Could not save the note. Your existing records were kept.';return;
+  }
+  dialog.close();renderHabits();
+ }
+ $('pt-habit-note-form').onsubmit=e=>{e.preventDefault();save(input.value);};
+ $('pt-habit-note-remove').onclick=()=>{if(confirm('Delete this note?'))save('');};
+ dialog.showModal();input.focus();
+}
+
 function openHabitEditor(id){
  const y=hYear,m=hMonth,dialog=$('habitEditor'),form=$('habitEditorForm');
  const habit=getMonthHabits(y,m).find(h=>h.id===id);
@@ -1183,6 +1264,7 @@ function openHabitEditor(id){
  $('habitEditorTitle').textContent=habit?'Edit habit':'New habit';
  form.elements.habitName.value=habit?.name??'';
  form.elements.target.value=habit?.target??20;
+ form.elements.mustDo.checked=habit?.mustDo===true;
  $('habitWeekdays').innerHTML=[1,2,3,4,5,6,0].map(day=>
   `<label><input type="checkbox" name="weekday" value="${day}" ${!habit?.weekdays||habit.weekdays.includes(day)?'checked':''}>${weekdays[day]}</label>`
  ).join('');
@@ -1197,7 +1279,7 @@ function openHabitEditor(id){
   }
   const habits=getMonthHabits(y,m,true);
   const item=habits.find(h=>h.id===id);
-  const changes={name,target:Number(form.elements.target.value),weekdays:selected};
+  const changes={name,target:Number(form.elements.target.value),weekdays:selected,mustDo:form.elements.mustDo.checked};
   if(item)Object.assign(item,changes);
   else habits.push({id:Date.now().toString(),...changes});
   saveAll();dialog.close();renderHabits();
@@ -1315,6 +1397,7 @@ function renderHabits(){
   html+=`<div class="habit-name">
    <button title="Edit" onclick="editHabit('${h.id}')">✎</button>
    <button title="Delete" onclick="deleteHabit('${h.id}')">×</button>
+   ${h.mustDo===true?'<span class="pt-must-marker" title="Must Do" aria-label="Must Do">★</span>':''}
    <span class="name" title="${esc(h.name)} · ${h.weekdays?.length===7||!h.weekdays?'Every day':h.weekdays.map(d=>weekdays[d]).join(', ')}">${esc(h.name)}</span>
   </div>`;
 
@@ -1327,9 +1410,11 @@ function renderHabits(){
     html+='<div class="cell off-day" title="Not scheduled" aria-label="Not scheduled">–</div>';
     continue;
    }
-   html+=`<div class="cell ${weekend?'weekend':''} ${isFuture?'locked':isT?'today':''}">
+   const note=ptHabitNote(h,hYear,hMonth,d);
+   html+=`<div class="cell pt-note-cell ${weekend?'weekend':''} ${isFuture?'locked':isT?'today':''}">
     <input type="checkbox" ${isHabitChecked(hYear,hMonth,h,d)?'checked':''} ${isFuture?'disabled title="Future date – locked"':''}
      onchange="toggleHabit('${h.id}',${d},this.checked)" aria-label="${esc(h.name)} day ${d}">
+    ${isFuture?'':`<button type="button" class="pt-note-btn ${note?'has-note':''}" data-note-habit="${esc(h.id)}" data-note-day="${d}" title="${esc(note||'Add daily note')}" aria-label="${esc((note?'Edit note: ':'Add note: ')+h.name+' day '+d)}">${note?'▤':'＋'}</button>`}
    </div>`;
   }
 
@@ -1340,6 +1425,7 @@ function renderHabits(){
  $('lockBanner').className='lock-banner';
  $('lockBanner').innerHTML=`<b>● Month-Isolated Habits (${monthNames[hMonth]} ${hYear})</b><span>Adding or deleting habits here affects ONLY this month. Weekly performance accurately counts only days within this month.</span>`;
  grid.innerHTML=html;
+ grid.querySelectorAll('.pt-note-btn').forEach(button=>button.addEventListener('click',()=>ptOpenHabitNote(button.dataset.noteHabit,Number(button.dataset.noteDay))));
 
  let daily=Array.from({length:days},(_,i)=>ptDoneOn(hYear,hMonth,i+1));
  let act=Array.from({length:days},(_,i)=>habits.filter(h=>scheduled(h,hYear,hMonth,i+1)).length);
@@ -1954,9 +2040,11 @@ function validateBackup(data){
  const map=data.habitsMap??(Array.isArray(data.habits)?{[current]:data.habits}:null);
  const validHabit=h=>typeof h.name==='string'&&h.name.trim()&&Number.isInteger(h.target)&&h.target>=1&&h.target<=31&&
   (h.weekdays===undefined||(Array.isArray(h.weekdays)&&h.weekdays.length>0&&
-   new Set(h.weekdays).size===h.weekdays.length&&h.weekdays.every(d=>Number.isInteger(d)&&d>=0&&d<=6)));
+   new Set(h.weekdays).size===h.weekdays.length&&h.weekdays.every(d=>Number.isInteger(d)&&d>=0&&d<=6)))&&
+  (h.mustDo===undefined||typeof h.mustDo==='boolean')&&
+  (h.dailyNotes===undefined||(object(h.dailyNotes)&&Object.entries(h.dailyNotes).every(([key,value])=>validDate(key)&&typeof value==='string'&&value.length<=500)));
  const validSession=r=>validDate(r.date)&&time(r.start)&&time(r.end)&&Number.isFinite(r.hours)&&r.hours>0&&r.hours<24;
- if(!object(map)||!Object.entries(map).every(([key,list])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(key)&&validList(list,validHabit))||
+ if(!object(map)||!Object.entries(map).every(([key,list])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(key)&&validList(list,h=>validHabit(h)&&Object.keys(h.dailyNotes||{}).every(date=>date.slice(0,7)===key)))||
     !validList(data.studies,r=>validSession(r)&&typeof r.subject==='string')||
     !validList(data.sleeps,r=>validSession(r)&&['low','normal','good'].includes(r.level)))throw Error('Invalid records');
  if(!Object.entries(data.checks).every(([key,value])=>{
