@@ -61,6 +61,8 @@ jobs:
           assert 'pt_admin_customizations_v1_' in admin, 'Admin settings must use separate local storage'
           assert 'ptPersist(' not in admin and 'PT_KEYS' not in admin, 'Admin editor must not modify tracker records'
           assert 'ptAdminApplySaved=function' in admin and 'window.ptAdminApplySaved()' in admin, 'Saved visual preferences must load after login and on startup'
+          assert 'pt-admin-weight' in source and 'fontWeight=style.fontWeight' in admin, 'Admin text weight control missing'
+          assert 'pt-motivation-option-' in source and 'pt-motivation-lead' in source, 'Motivation text targets missing'
           subprocess.run(['node', '--check', '-'], input='(function(){'+admin, text=True, encoding='utf-8', check=True)
       - name: Test monthly Study and Sleep PDF exports
         run: node tests/history-pdf-month.cjs

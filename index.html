@@ -704,7 +704,7 @@ nav{flex-wrap:wrap}
 .pt-admin-select,.pt-admin-input,.pt-admin-textarea{box-sizing:border-box;width:100%;margin:4px 0 10px;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--dark);font:inherit}
 .pt-admin-textarea{min-height:72px;resize:vertical}
 .pt-admin-label{display:block;margin-top:8px;color:var(--muted);font-size:11px;font-weight:600}
-.pt-admin-control-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pt-admin-control-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pt-admin-wide{grid-column:1/-1}
 .pt-admin-color{height:37px;padding:3px}
 .pt-admin-range{width:100%;accent-color:var(--accent)}
 .pt-admin-arrange{max-height:280px;overflow:auto}
@@ -1112,8 +1112,9 @@ function ptRenderChecklistMotivation(){
  if(!details||!summary||!lead||!list)return;
  const options=ptChecklistMotivations();
  lead.textContent=PT_CHECKLIST_MOTIVATION_DEFAULT;
+ lead.dataset.ptAdminKey='pt-motivation-lead';
  summary.textContent='Checklist motivation · '+options.length+' item'+(options.length===1?'':'s');
- list.innerHTML=options.slice(1).map(value=>'<li>'+esc(value)+'</li>').join('');
+ list.innerHTML=options.slice(1).map((value,index)=>'<li data-pt-admin-key="pt-motivation-option-'+(index+1)+'">'+esc(value)+'</li>').join('');
 }
 function ptSelectChecklistMotivation(button){
  const value=button&&button.dataset?button.dataset.value:'';
@@ -3032,6 +3033,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
     <div class="pt-admin-control-row">
      <div><label class="pt-admin-label" for="pt-admin-font">Font</label><select id="pt-admin-font" class="pt-admin-select"><option value="">Use tracker font</option><option value="'Plus Jakarta Sans',sans-serif">Plus Jakarta Sans</option><option value="Arial,sans-serif">Arial</option><option value="Georgia,serif">Georgia</option><option value="monospace">Monospace</option></select></div>
      <div><label class="pt-admin-label" for="pt-admin-size">Text size <span id="pt-admin-size-value">14</span> px</label><input id="pt-admin-size" class="pt-admin-range" type="range" min="10" max="36" value="14"></div>
+     <div class="pt-admin-wide"><label class="pt-admin-label" for="pt-admin-weight">Font weight</label><select id="pt-admin-weight" class="pt-admin-select"><option value="">Use default</option><option value="400">Normal</option><option value="500">Medium</option><option value="600">Semi-bold</option><option value="700">Bold</option><option value="800">Extra-bold</option></select></div>
     </div>
     <label class="pt-admin-label" for="pt-admin-color">Text color</label>
     <input id="pt-admin-color" class="pt-admin-input pt-admin-color" type="color" value="#31543a">
@@ -3056,7 +3058,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 
 <script>
 (function(){
- const dialog=$('pt-admin-dialog'),targetSelect=$('pt-admin-target'),textInput=$('pt-admin-text'),fontSelect=$('pt-admin-font'),sizeInput=$('pt-admin-size'),sizeValue=$('pt-admin-size-value'),colorInput=$('pt-admin-color'),arrange=$('pt-admin-arrange'),status=$('pt-admin-status');
+ const dialog=$('pt-admin-dialog'),targetSelect=$('pt-admin-target'),textInput=$('pt-admin-text'),fontSelect=$('pt-admin-font'),weightSelect=$('pt-admin-weight'),sizeInput=$('pt-admin-size'),sizeValue=$('pt-admin-size-value'),colorInput=$('pt-admin-color'),arrange=$('pt-admin-arrange'),status=$('pt-admin-status');
  let draft={texts:{},styles:{},orders:{}},undoStack=[],selectedKey='',draggedKey='';
  const clone=value=>JSON.parse(JSON.stringify(value));
  function storageKey(){return 'pt_admin_customizations_v1_'+(ptCurrentUser||'')}
@@ -3087,6 +3089,10 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    out.push({key,type:'panel',node:card,label});
    if(heading&&!['studyFormTitle','sleepFormTitle'].includes(heading.id)&&heading.dataset.ptAdminKey)out.push({key:heading.dataset.ptAdminKey,type:'text',node:heading,label:label+' heading'});
   });
+  document.querySelectorAll('#pt-checklist-motivation .pt-motivation-lead, #pt-motivation-options li').forEach(node=>{
+   const key=node.dataset.ptAdminKey;
+   if(key)out.push({key,type:'style',node,label:(node.textContent||'Text').trim()});
+  });
   return out;
  }
  function targetByKey(key){return allTargets().find(item=>item.key===key)}
@@ -3098,6 +3104,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    const key=node.dataset.ptAdminKey,style=draft.styles[key]||{};
    node.style.fontFamily=style.fontFamily||'';
    node.style.fontSize=style.fontSize?style.fontSize+'px':'';
+   node.style.fontWeight=style.fontWeight||'';
    node.style.color=style.color||'';
    if(node.matches('.card-title')){
     const original=node.dataset.ptAdminOriginalText;
@@ -3117,7 +3124,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  }
  function renderTargetOptions(){
   const items=allTargets(),previous=selectedKey;
-  targetSelect.replaceChildren(...items.map(item=>new Option((item.type==='text'?'Heading · ':'Panel · ')+item.label,item.key)));
+  targetSelect.replaceChildren(...items.map(item=>new Option((item.type==='text'?'Heading · ':item.type==='style'?'Text · ':'Panel · ')+item.label,item.key)));
   if(items.some(item=>item.key===previous))targetSelect.value=previous;
   else targetSelect.selectedIndex=0;
   selectedKey=targetSelect.value||'';
@@ -3130,6 +3137,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   textInput.placeholder=item.type==='text'?'Type a new heading':'Choose a heading to edit';
   const style=draft.styles[item.key]||{};
   fontSelect.value=style.fontFamily||'';
+  weightSelect.value=style.fontWeight||'';
   sizeInput.value=style.fontSize||14;sizeValue.textContent=sizeInput.value;
   colorInput.value=style.color||'#31543a';
  }
@@ -3171,6 +3179,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   pushUndo();draft.texts[selectedKey]=textInput.value;applySettings();renderArrange();setStatus('Heading preview updated. Save to keep it.');
  });
  fontSelect.addEventListener('change',()=>mutate(()=>{const style={...(draft.styles[selectedKey]||{})};if(fontSelect.value)style.fontFamily=fontSelect.value;else delete style.fontFamily;draft.styles[selectedKey]=style}));
+ weightSelect.addEventListener('change',()=>mutate(()=>{const style={...(draft.styles[selectedKey]||{})};if(weightSelect.value)style.fontWeight=weightSelect.value;else delete style.fontWeight;draft.styles[selectedKey]=style}));
  sizeInput.addEventListener('input',()=>{sizeValue.textContent=sizeInput.value;mutate(()=>{const style={...(draft.styles[selectedKey]||{})};style.fontSize=Number(sizeInput.value);draft.styles[selectedKey]=style})});
  colorInput.addEventListener('input',()=>mutate(()=>{const style={...(draft.styles[selectedKey]||{})};style.color=colorInput.value;draft.styles[selectedKey]=style}));
  window.ptAdminUndo=function(){
@@ -3221,7 +3230,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 </script>
 
 <script>
-const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.1' };
+const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.2' };
 let ptUpdateRequest = null;
 let ptUpdateGeneration = 0;
 let ptLastUpdateAttempt = 0;
