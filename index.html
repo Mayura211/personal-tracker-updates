@@ -3192,6 +3192,17 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   if(!ptCurrentUser||$('trackerApp')?.hidden)return;
   draft=readSettings();undoStack=[];renderEditor();setStatus('Ready. Your tracker data is separate from these settings.');dialog.showModal();
  };
+ window.ptAdminApplySaved=function(){
+  if(!ptCurrentUser)return;
+  draft=readSettings();applySettings();
+ };
+ const ptAdminOriginalEnterApp=ptEnterApp;
+ ptEnterApp=function(){
+  const result=ptAdminOriginalEnterApp.apply(this,arguments);
+  window.ptAdminApplySaved();
+  return result;
+ };
+ if(ptCurrentUser&&!$('trackerApp')?.hidden)window.ptAdminApplySaved();
  dialog.addEventListener('cancel',()=>{draft=readSettings();undoStack=[];applySettings()});
  let commandBuffer='',commandTimer=0;
  document.addEventListener('keydown',event=>{
@@ -3210,7 +3221,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 </script>
 
 <script>
-const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.0' };
+const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.1' };
 let ptUpdateRequest = null;
 let ptUpdateGeneration = 0;
 let ptLastUpdateAttempt = 0;
