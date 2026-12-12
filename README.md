@@ -1,8 +1,8 @@
 # Personal Tracker
 
-## What's new in v1.0.19
+## What's new in v1.0.20
 
-- Replaced the static Daily Habit Checklist note with a compact motivation dropdown. The default remains **Skip the star, do 100 push-ups**; users can add and keep their own options locally with the small **+** button.
+- Changed the Daily Habit Checklist motivation control to an expandable, bulleted disclosure list. The default remains **Skip the star, do 100 push-ups**; options can be selected or added locally with the compact **+** button.
 
 Windows habit, study and sleep tracker with GitHub release checking.
 
