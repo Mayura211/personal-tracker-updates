@@ -55,7 +55,7 @@ jobs:
           assert 'function checklistPage' not in pdf, 'Checklist must not be exported'
           assert 'doc.addPage' not in pdf, 'Habit PDF must use a single page'
           subprocess.run(['node', '--check', '-'], input='const $=id=>document.getElementById(id);'+script, text=True, encoding='utf-8', check=True)
-          admin_marker = '<script>\\n(function(){'
+          admin_marker = '<script>\n(function(){'
           assert admin_marker in source, 'Private admin editor script missing'
           admin = source.split(admin_marker, 1)[1].split('</script>', 1)[0]
           assert 'pt_admin_customizations_v1_' in admin, 'Admin settings must use separate local storage'

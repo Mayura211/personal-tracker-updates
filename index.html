@@ -3070,7 +3070,10 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    [...page.children].filter(node=>node.classList?.contains('card')).forEach(card=>{
     const heading=card.querySelector('.card-title'),base=slug(heading?.textContent||'panel'),n=counts[base]||0;counts[base]=n+1;
     if(!card.dataset.ptAdminKey)card.dataset.ptAdminKey=page.id+'-'+base+(n?'-'+n:'');
-    if(heading&&!['studyFormTitle','sleepFormTitle'].includes(heading.id))heading.dataset.ptAdminKey=card.dataset.ptAdminKey+'-heading';
+    if(heading&&!['studyFormTitle','sleepFormTitle'].includes(heading.id)){
+     if(!Object.prototype.hasOwnProperty.call(heading.dataset,'ptAdminOriginalText'))heading.dataset.ptAdminOriginalText=heading.textContent;
+     heading.dataset.ptAdminKey=card.dataset.ptAdminKey+'-heading';
+    }
    });
   });
  }
@@ -3094,7 +3097,11 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    node.style.fontFamily=style.fontFamily||'';
    node.style.fontSize=style.fontSize?style.fontSize+'px':'';
    node.style.color=style.color||'';
-   if(node.matches('.card-title')&&Object.prototype.hasOwnProperty.call(draft.texts,key))node.textContent=draft.texts[key];
+   if(node.matches('.card-title')){
+    const original=node.dataset.ptAdminOriginalText;
+    const value=Object.prototype.hasOwnProperty.call(draft.texts,key)?draft.texts[key]:original;
+    if(value!==undefined&&node.textContent!==value)node.textContent=value;
+   }
   });
   Object.entries(draft.orders||{}).forEach(([pageId,keys])=>{
    const page=$(pageId);if(!page||!Array.isArray(keys))return;
