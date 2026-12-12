@@ -670,12 +670,16 @@ nav{flex-wrap:wrap}
 #habits .pt-note-btn.has-note{background:var(--sage);color:var(--green);border-color:var(--line)}
 #habits .pt-note-btn:hover,#habits .pt-note-btn:focus-visible{border-color:var(--accent);color:var(--green);outline:none}
 #habits .pt-note-legend{display:flex;flex-wrap:wrap;gap:14px;color:var(--muted);font-size:11px;margin:-3px 0 10px}
-#habits .pt-note-legend{align-items:center;gap:8px}
-.pt-motivation-label{font-size:10px;color:var(--muted)}
-.pt-motivation-control{position:relative;width:min(300px,100%)}
-.pt-motivation-control select{display:block;width:100%;height:32px;padding:5px 38px 5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--s2);color:var(--dark);font-size:11px;outline:none}
-.pt-motivation-control select:focus-visible{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 18%,transparent)}
-.pt-motivation-add{position:absolute;right:4px;bottom:4px;display:grid;place-items:center;width:24px;height:24px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--green);font-size:16px;font-weight:700;line-height:1;cursor:pointer}
+#habits .pt-note-legend{display:block;margin:-3px 0 10px}
+.pt-motivation-disclosure{width:min(520px,100%);padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--s2);color:var(--dark);font-size:11px}
+.pt-motivation-disclosure summary{padding:8px 0;color:var(--green);font-weight:700;cursor:pointer}
+.pt-motivation-disclosure ul{margin:0;padding:0 0 2px 19px;list-style:disc;color:var(--muted)}
+.pt-motivation-disclosure li{padding:2px 0}
+.pt-motivation-option{padding:0;border:0;background:transparent;color:var(--c-text);font:inherit;text-align:left;cursor:pointer}
+.pt-motivation-option:hover,.pt-motivation-option:focus-visible,.pt-motivation-option[aria-pressed=true]{color:var(--green);outline:none}
+.pt-motivation-option[aria-pressed=true]{font-weight:700}
+.pt-motivation-footer{display:flex;justify-content:flex-end;padding:3px 0 6px}
+.pt-motivation-add{display:grid;place-items:center;width:22px;height:22px;padding:0;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--green);font-size:15px;font-weight:700;line-height:1;cursor:pointer}
 .pt-motivation-add:hover,.pt-motivation-add:focus-visible{border-color:var(--accent);background:var(--sel);outline:none}
 @media(max-width:560px){#habits .pt-note-legend{align-items:flex-start;flex-direction:column}.pt-motivation-control{width:min(100%,300px)}}
 .pt-must-option{display:flex;align-items:center;gap:9px;padding:10px;background:var(--s2);border:1px solid var(--line);border-radius:8px}
@@ -835,11 +839,13 @@ nav{flex-wrap:wrap}
  <div class="card">
   <div class="card-title">Daily Habit Checklist</div>
   <div class="pt-note-legend">
-   <label class="pt-motivation-label" for="pt-checklist-motivation">Checklist motivation</label>
-   <div class="pt-motivation-control">
-    <select id="pt-checklist-motivation" aria-label="Choose a checklist motivation" onchange="ptSelectChecklistMotivation()"></select>
-    <button type="button" class="pt-motivation-add" aria-label="Add a motivation" title="Add a motivation" onclick="ptAddChecklistMotivation()">+</button>
-   </div>
+   <details id="pt-checklist-motivation" class="pt-motivation-disclosure" open>
+    <summary id="pt-motivation-summary">Checklist motivation</summary>
+    <ul id="pt-motivation-options" aria-label="Motivation options"></ul>
+    <div class="pt-motivation-footer">
+     <button type="button" class="pt-motivation-add" aria-label="Add a motivation" title="Add a motivation" onclick="ptAddChecklistMotivation()">+</button>
+    </div>
+   </details>
   </div>
   <div id="lockBanner" class="lock-banner"></div>
   <div class="grid-scroll"><div class="habit-grid" id="habitGrid"></div></div>
@@ -1069,16 +1075,19 @@ function ptChecklistMotivations(){
  })];
 }
 function ptRenderChecklistMotivation(){
- const select=$('pt-checklist-motivation');if(!select)return;
+ const details=$('pt-checklist-motivation'),summary=$('pt-motivation-summary'),list=$('pt-motivation-options');
+ if(!details||!summary||!list)return;
  const options=ptChecklistMotivations();
- select.innerHTML=options.map(value=>'<option value="'+esc(value)+'">'+esc(value)+'</option>').join('');
  let selected=PT_CHECKLIST_MOTIVATION_DEFAULT;
  try{const saved=localStorage.getItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY);if(options.includes(saved))selected=saved}catch(e){}
- select.value=selected;
+ summary.textContent='Checklist motivation · '+options.length+' option'+(options.length===1?'':'s');
+ list.innerHTML=options.map(value=>'<li><button type="button" class="pt-motivation-option" data-value="'+esc(value)+'" aria-pressed="'+(value===selected)+'" onclick="ptSelectChecklistMotivation(this)">'+esc(value)+'</button></li>').join('');
 }
-function ptSelectChecklistMotivation(){
- const select=$('pt-checklist-motivation');if(!select)return;
- try{localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,select.value)}catch(e){}
+function ptSelectChecklistMotivation(button){
+ const value=button&&button.dataset?button.dataset.value:'';
+ if(!value)return;
+ try{localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,value)}catch(e){}
+ ptRenderChecklistMotivation();
 }
 function ptAddChecklistMotivation(){
  const raw=window.prompt('Add a checklist motivation (up to 160 characters):');
@@ -2975,7 +2984,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 
 </script>
 <script>
-const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.0.19' };
+const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.0.20' };
 let ptUpdateRequest = null;
 let ptUpdateGeneration = 0;
 let ptLastUpdateAttempt = 0;
