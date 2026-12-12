@@ -675,8 +675,11 @@ nav{flex-wrap:wrap}
 .pt-motivation-disclosure summary{padding:4px 0;color:var(--green);font-weight:700;cursor:pointer}
 .pt-motivation-disclosure summary::marker{color:var(--muted);font-size:10px}
 .pt-motivation-lead{display:block;margin:4px 0 5px;color:var(--dark);font-size:12px}
-.pt-motivation-disclosure ul{margin:0;padding:0 0 2px 19px;list-style:disc;color:var(--muted)}
-.pt-motivation-disclosure li{padding:2px 0}
+.pt-motivation-options{display:grid;gap:0}
+.pt-motivation-option{display:flex;align-items:center;gap:8px}
+.pt-motivation-option-text{display:block;flex:1;min-width:0;margin:4px 0 5px;color:var(--dark);font-size:12px;font-weight:700}
+.pt-motivation-delete{display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:transparent;color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
+.pt-motivation-delete:hover,.pt-motivation-delete:focus-visible{background:var(--sel);color:var(--dark);outline:1px solid var(--line)}
 .pt-motivation-footer{display:flex;justify-content:flex-end;padding:2px 0 3px}
 .pt-motivation-add{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:transparent;color:var(--green);font-size:16px;font-weight:600;line-height:1;cursor:pointer}
 .pt-motivation-add:hover,.pt-motivation-add:focus-visible{background:var(--sel);outline:1px solid var(--line)}
@@ -874,7 +877,7 @@ nav{flex-wrap:wrap}
    <details id="pt-checklist-motivation" class="pt-motivation-disclosure" open>
     <summary id="pt-motivation-summary">Checklist motivation</summary>
     <strong class="pt-motivation-lead" id="pt-motivation-lead"></strong>
-    <ul id="pt-motivation-options" aria-label="Motivation options"></ul>
+    <div id="pt-motivation-options" class="pt-motivation-options" aria-label="Motivation options"></div>
     <div class="pt-motivation-footer">
      <button type="button" class="pt-motivation-add" aria-label="Add a motivation" title="Add a motivation" onclick="ptAddChecklistMotivation()">+</button>
     </div>
@@ -1114,7 +1117,7 @@ function ptRenderChecklistMotivation(){
  lead.textContent=PT_CHECKLIST_MOTIVATION_DEFAULT;
  lead.dataset.ptAdminKey='pt-motivation-lead';
  summary.textContent='Checklist motivation · '+options.length+' item'+(options.length===1?'':'s');
- list.innerHTML=options.slice(1).map((value,index)=>'<li data-pt-admin-key="pt-motivation-option-'+(index+1)+'">'+esc(value)+'</li>').join('');
+ list.innerHTML=options.slice(1).map((value,index)=>'<div class="pt-motivation-option"><span class="pt-motivation-option-text">'+esc(value)+'</span><button type="button" class="pt-motivation-delete" aria-label="Delete added motivation" title="Delete this motivation" onclick="ptDeleteChecklistMotivation('+index+')">×</button></div>').join('');
 }
 function ptSelectChecklistMotivation(button){
  const value=button&&button.dataset?button.dataset.value:'';
@@ -1135,6 +1138,17 @@ function ptAddChecklistMotivation(){
   localStorage.setItem(PT_CHECKLIST_MOTIVATIONS_KEY,JSON.stringify(options.slice(1)));
   localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,existing||value);
  }catch(e){window.alert('This motivation could not be saved on this device.');return}
+ ptRenderChecklistMotivation();
+}
+function ptDeleteChecklistMotivation(index){
+ const savedIndex=Number(index),options=ptChecklistMotivations(),saved=options.slice(1);
+ if(!Number.isInteger(savedIndex)||savedIndex<0||savedIndex>=saved.length)return;
+ const removed=saved[savedIndex];
+ saved.splice(savedIndex,1);
+ try{
+  localStorage.setItem(PT_CHECKLIST_MOTIVATIONS_KEY,JSON.stringify(saved));
+  if(localStorage.getItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY)===removed)localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,PT_CHECKLIST_MOTIVATION_DEFAULT);
+ }catch(e){window.alert('This motivation could not be removed on this device.');return}
  ptRenderChecklistMotivation();
 }
 ptRenderChecklistMotivation();
@@ -3089,7 +3103,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    out.push({key,type:'panel',node:card,label});
    if(heading&&!['studyFormTitle','sleepFormTitle'].includes(heading.id)&&heading.dataset.ptAdminKey)out.push({key:heading.dataset.ptAdminKey,type:'text',node:heading,label:label+' heading'});
   });
-  document.querySelectorAll('#pt-checklist-motivation .pt-motivation-lead, #pt-motivation-options li').forEach(node=>{
+  document.querySelectorAll('#pt-checklist-motivation .pt-motivation-lead').forEach(node=>{
    const key=node.dataset.ptAdminKey;
    if(key)out.push({key,type:'style',node,label:(node.textContent||'Text').trim()});
   });
@@ -3230,7 +3244,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 </script>
 
 <script>
-const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.2' };
+const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.3' };
 let ptUpdateRequest = null;
 let ptUpdateGeneration = 0;
 let ptLastUpdateAttempt = 0;
