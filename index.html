@@ -703,6 +703,12 @@ nav{flex-wrap:wrap}
  <form id="pt-habit-note-form">
   <h2 id="pt-habit-note-title">Daily habit note</h2>
   <p id="pt-habit-note-context"></p>
+  <div class="group">
+   <label class="field" style="flex:1;min-width:0">Saved notes
+    <select id="pt-habit-note-select" style="width:100%;min-width:0" aria-label="Saved notes"></select>
+   </label>
+   <button type="button" id="pt-habit-note-add" aria-label="Add another note" title="Add another note">+</button>
+  </div>
   <label class="field">Note
    <textarea id="pt-habit-note-text" rows="5" maxlength="500" placeholder="Write a note for this habit and date..."></textarea>
   </label>
@@ -1217,7 +1223,7 @@ function editHabit(id){openHabitEditor(id)}
 function ptHabitNote(h,y,m,d){
  const key=dateKey(y,m,d);
  const value=h.dailyNotes&&typeof h.dailyNotes==='object'&&Object.hasOwn(h.dailyNotes,key)?h.dailyNotes[key]:'';
- return typeof value==='string'?value:'';
+ return Array.isArray(value)?value.join('\n'):typeof value==='string'?value:'';
 }
 function ptHabitNoteAllowed(h,y,m,d){
  return !!h&&Number.isInteger(d)&&d>=1&&d<=monthDays(y,m)&&dateKey(y,m,d)<=today()&&scheduled(h,y,m,d);
@@ -1229,6 +1235,10 @@ function ptWriteHabitNote(h,y,m,d,value){
  if(Object.keys(notes).length)h.dailyNotes=notes;else delete h.dailyNotes;
  return true;
 }
+function ptHabitNoteEntries(h,y,m,d){
+ const value=h.dailyNotes?.[dateKey(y,m,d)];
+ return Array.isArray(value)?value.slice():typeof value==='string'&&value?[value]:[];
+}
 function ptOpenHabitNote(id,d){
  const y=hYear,m=hMonth,account=ptCurrentUser;
  const h=getMonthHabits(y,m).find(x=>String(x.id)===String(id));
@@ -1236,14 +1246,40 @@ function ptOpenHabitNote(id,d){
  const dialog=$('pt-habit-note-dialog'),input=$('pt-habit-note-text'),error=$('pt-habit-note-error');
  $('pt-habit-note-title').textContent='Daily habit note';
  $('pt-habit-note-context').textContent=h.name+' | '+dateKey(y,m,d);
- input.value=ptHabitNote(h,y,m,d);error.textContent='';
- $('pt-habit-note-remove').disabled=!input.value;
- function save(value){
+ const select=$('pt-habit-note-select');
+ let entries=ptHabitNoteEntries(h,y,m,d),selected=entries.length?0:-1;
+ function showSelection(){
+  select.replaceChildren();
+  entries.forEach((text,index)=>{
+   const option=document.createElement('option');
+   option.value=String(index);option.textContent=text;select.append(option);
+  });
+  if(selected<0){
+   const option=document.createElement('option');
+   option.value='-1';option.textContent='New note';select.append(option);
+  }
+  select.value=String(selected);
+  input.value=selected<0?'':entries[selected];
+  $('pt-habit-note-remove').disabled=selected<0;
+  error.textContent='';
+ }
+ select.onchange=()=>{selected=Number(select.value);showSelection();};
+ $('pt-habit-note-add').onclick=()=>{selected=-1;showSelection();input.focus();};
+ showSelection();
+ function save(value,remove=false){
   if(account!==ptCurrentUser||y!==hYear||m!==hMonth){dialog.close();return;}
   const list=getMonthHabits(y,m),index=list.findIndex(x=>String(x.id)===String(id));
   if(index<0||!ptHabitNoteAllowed(list[index],y,m,d)){dialog.close();return;}
   const next={...list[index]};
-  if(!ptWriteHabitNote(next,y,m,d,value)){error.textContent='Notes must be 500 characters or fewer.';return;}
+  if(typeof value!=='string'||value.length>500){error.textContent='Notes must be 500 characters or fewer.';return;}
+  const updated=ptHabitNoteEntries(list[index],y,m,d),clean=value.trim();
+  if(selected<0){if(clean)updated.push(clean);}
+  else if(remove||!clean)updated.splice(selected,1);
+  else updated[selected]=clean;
+  const notes={...(next.dailyNotes||{})},noteKey=dateKey(y,m,d);
+  if(updated.length)notes[noteKey]=updated.length===1?updated[0]:updated;
+  else delete notes[noteKey];
+  if(Object.keys(notes).length)next.dailyNotes=notes;else delete next.dailyNotes;
   const key=dateKey(y,m,1).slice(0,7),existed=Object.hasOwn(habitsMap,key),previous=habitsMap[key];
   habitsMap[key]=list.map((item,i)=>i===index?next:item);
   try{ptPersist()}catch(e){
@@ -1253,7 +1289,7 @@ function ptOpenHabitNote(id,d){
   dialog.close();renderHabits();
  }
  $('pt-habit-note-form').onsubmit=e=>{e.preventDefault();save(input.value);};
- $('pt-habit-note-remove').onclick=()=>{if(confirm('Delete this note?'))save('');};
+ $('pt-habit-note-remove').onclick=()=>{if(confirm('Delete this note?'))save('',true);};
  dialog.showModal();input.focus();
 }
 
@@ -2042,7 +2078,7 @@ function validateBackup(data){
   (h.weekdays===undefined||(Array.isArray(h.weekdays)&&h.weekdays.length>0&&
    new Set(h.weekdays).size===h.weekdays.length&&h.weekdays.every(d=>Number.isInteger(d)&&d>=0&&d<=6)))&&
   (h.mustDo===undefined||typeof h.mustDo==='boolean')&&
-  (h.dailyNotes===undefined||(object(h.dailyNotes)&&Object.entries(h.dailyNotes).every(([key,value])=>validDate(key)&&typeof value==='string'&&value.length<=500)));
+  (h.dailyNotes===undefined||(object(h.dailyNotes)&&Object.entries(h.dailyNotes).every(([key,value])=>validDate(key)&&(typeof value==='string'?value.length<=500:Array.isArray(value)&&value.length>0&&value.every(note=>typeof note==='string'&&note.length<=500)))));
  const validSession=r=>validDate(r.date)&&time(r.start)&&time(r.end)&&Number.isFinite(r.hours)&&r.hours>0&&r.hours<24;
  if(!object(map)||!Object.entries(map).every(([key,list])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(key)&&validList(list,h=>validHabit(h)&&Object.keys(h.dailyNotes||{}).every(date=>date.slice(0,7)===key)))||
     !validList(data.studies,r=>validSession(r)&&typeof r.subject==='string')||
