@@ -3031,11 +3031,23 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 
 </script>
 
+<style>
+#pt-admin-dialog[open]{position:fixed;inset:12px 12px 12px auto;margin:0;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 24px);z-index:2147483000;overflow:auto}
+#pt-admin-dialog.pt-admin-left[open]{inset:12px auto 12px 12px}
+#pt-admin-dialog .pt-admin-shell{display:block;max-height:none}
+#pt-admin-dialog .pt-admin-body{display:block;overflow:visible;padding:10px}
+#pt-admin-dialog .pt-admin-panel+.pt-admin-panel{margin-top:10px}
+#pt-admin-dialog .pt-admin-foot{position:sticky;bottom:0;background:var(--surface);flex-wrap:wrap;z-index:1}
+#trackerApp.pt-admin-live [data-pt-admin-key]{cursor:crosshair}
+#trackerApp.pt-admin-live [data-pt-admin-key]:hover{outline:1px dashed #7499ff;outline-offset:2px}
+#trackerApp.pt-admin-live [data-pt-admin-selected]{outline:2px solid #5682ef!important;outline-offset:3px}
+#trackerApp.pt-admin-live .card[data-pt-admin-key]{cursor:grab}
+</style>
 <dialog id="pt-admin-dialog" aria-labelledby="pt-admin-title">
  <div class="pt-admin-shell">
   <header class="pt-admin-head">
-   <div><h2 id="pt-admin-title">Personalize your tracker</h2><p>Change headings and panel styles, then drag panels to rearrange them.</p></div>
-   <button type="button" class="pt-admin-button" onclick="ptAdminClose()">Close</button>
+   <div><h2 id="pt-admin-title">Personalize your tracker</h2><p>Live UI Editor · Click text or panels in the tracker. Alt-click a navigation tab to select it.</p></div>
+   <div class="pt-admin-actions"><button type="button" class="pt-admin-button" id="pt-admin-dock">Move editor</button><button type="button" class="pt-admin-button" onclick="ptAdminClose()">Close</button></div>
   </header>
   <div class="pt-admin-body">
    <section class="pt-admin-panel">
@@ -3051,12 +3063,17 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
     </div>
     <label class="pt-admin-label" for="pt-admin-color">Text color</label>
     <input id="pt-admin-color" class="pt-admin-input pt-admin-color" type="color" value="#31543a">
-    <p class="pt-admin-hint">Changes preview on the page while this editor is open. Save keeps them on this device for this account.</p>
+    <div class="pt-admin-control-row">
+     <div><label class="pt-admin-label" for="pt-admin-x">Horizontal offset (px)</label><input id="pt-admin-x" class="pt-admin-input" type="number" min="-120" max="120" value="0"></div>
+     <div><label class="pt-admin-label" for="pt-admin-y">Vertical offset (px)</label><input id="pt-admin-y" class="pt-admin-input" type="number" min="-120" max="120" value="0"></div>
+     <div class="pt-admin-wide"><label class="pt-admin-label" for="pt-admin-align">Text alignment</label><select id="pt-admin-align" class="pt-admin-select"><option value="">Original</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+    </div>
+    <p class="pt-admin-hint">Preview on the actual app. Normal tracker actions are blocked in editor mode. Offsets are visual; use panel ordering for larger changes.</p>
    </section>
    <section class="pt-admin-panel">
     <h3>Arrange panels</h3>
     <div id="pt-admin-arrange" class="pt-admin-arrange"></div>
-    <p class="pt-admin-hint">Drag the handle to change panel order. Panels stay in their current page, and your tracker records are untouched.</p>
+    <p class="pt-admin-hint">Drag a panel by its empty area or drag its row below. Panels stay within their original layout group.</p>
    </section>
   </div>
   <footer class="pt-admin-foot">
@@ -3074,6 +3091,26 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 (function(){
  const dialog=$('pt-admin-dialog'),targetSelect=$('pt-admin-target'),textInput=$('pt-admin-text'),fontSelect=$('pt-admin-font'),weightSelect=$('pt-admin-weight'),sizeInput=$('pt-admin-size'),sizeValue=$('pt-admin-size-value'),colorInput=$('pt-admin-color'),arrange=$('pt-admin-arrange'),status=$('pt-admin-status');
  let draft={texts:{},styles:{},orders:{}},undoStack=[],selectedKey='',draggedKey='';
+ const originals=new WeakMap(),originalOrders=new Map(),app=$('trackerApp');
+ const xInput=$('pt-admin-x'),yInput=$('pt-admin-y'),alignInput=$('pt-admin-align');
+ const live=()=>dialog.open&&app.classList.contains('pt-admin-live');
+ const groups=()=>[...app.querySelectorAll('.page,.page > .top,.page > .bottom')];
+ const groupKey=g=>g.classList.contains('page')?g.id:g.closest('.page').id+'--'+(g.classList.contains('top')?'top':'bottom');
+ const groupCards=g=>[...g.children].filter(n=>n.classList?.contains('card'));
+ const props=['fontFamily','fontSize','fontWeight','color','translate','textAlign'];
+ const offset=v=>Math.max(-120,Math.min(120,Number(v)||0));
+ function remember(n){if(!originals.has(n))originals.set(n,Object.fromEntries(props.map(p=>[p,n.style[p]||''])))}
+ function markSelected(){app.querySelectorAll('[data-pt-admin-selected]').forEach(n=>n.removeAttribute('data-pt-admin-selected'));if(live())targetByKey(selectedKey)?.node.setAttribute('data-pt-admin-selected','')}
+ function registerStaticText(){
+  const roots=[...app.querySelectorAll(':scope > header,:scope > nav,.page > .toolbar,.page .card')];
+  roots.forEach(root=>root.querySelectorAll('h1,h2,h3,h4,p,small,strong,label,summary,button,a,.label,.card-title,span').forEach(n=>{
+   if(n.dataset.ptAdminKey||n.children.length||!n.textContent.trim()||n.closest('#habitGrid,#habitMeters,#habitTop,#habitWeeks,#studyWeeks,#sleepWeeks,#studyHistoryGroups,#sleepHistoryGroups,#pt-motivation-options,canvas,table,.habit-grid,.week-cards,.history-summary,[role="status"]'))return;
+   if(n.closest('.card')&&n.closest('.card')!==root)return;
+   const path=[];for(let p=n;p&&p!==root;p=p.parentElement){if(!p.parentElement)return;path.unshift(p.tagName.toLowerCase()+'-'+[...p.parentElement.children].indexOf(p))}
+   const base=root.id||root.dataset.ptAdminKey||(root.closest('.page')?.id||'tracker')+'-'+root.tagName.toLowerCase()+(root.classList.contains('toolbar')?'-toolbar':'');
+   n.dataset.ptAdminKey=n.id?'live-id-'+n.id:'live-'+base+'--'+path.join('-');
+  }));
+ }
  const clone=value=>JSON.parse(JSON.stringify(value));
  function storageKey(){return 'pt_admin_customizations_v1_'+(ptCurrentUser||'')}
  function emptySettings(){return {texts:{},styles:{},orders:{}}}
@@ -3083,22 +3120,24 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  }
  function slug(value){return String(value||'panel').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,48)||'panel'}
  function registerElements(){
-  document.querySelectorAll('.page').forEach(page=>{
-   const counts={};
-   [...page.children].filter(node=>node.classList?.contains('card')).forEach(card=>{
+  groups().forEach(group=>{
+   const counts={},id=groupKey(group);
+   groupCards(group).forEach(card=>{
     const heading=card.querySelector('.card-title'),base=slug(heading?.textContent||'panel'),n=counts[base]||0;counts[base]=n+1;
-    if(!card.dataset.ptAdminKey)card.dataset.ptAdminKey=page.id+'-'+base+(n?'-'+n:'');
+    if(!card.dataset.ptAdminKey)card.dataset.ptAdminKey=id+'-'+base+(n?'-'+n:'');
     if(heading&&!['studyFormTitle','sleepFormTitle'].includes(heading.id)){
      if(!Object.prototype.hasOwnProperty.call(heading.dataset,'ptAdminOriginalText'))heading.dataset.ptAdminOriginalText=heading.textContent;
      heading.dataset.ptAdminKey=card.dataset.ptAdminKey+'-heading';
     }
    });
+   if(!originalOrders.has(id))originalOrders.set(id,groupCards(group).map(c=>c.dataset.ptAdminKey));
   });
+  registerStaticText();
  }
  function allTargets(){
   registerElements();
   const out=[];
-  document.querySelectorAll('.page > .card').forEach(card=>{
+  document.querySelectorAll('.page .card[data-pt-admin-key]').forEach(card=>{
    const key=card.dataset.ptAdminKey,heading=card.querySelector('.card-title'),label=(heading?.textContent||card.dataset.ptAdminKey).trim();
    out.push({key,type:'panel',node:card,label});
    if(heading&&!['studyFormTitle','sleepFormTitle'].includes(heading.id)&&heading.dataset.ptAdminKey)out.push({key:heading.dataset.ptAdminKey,type:'text',node:heading,label:label+' heading'});
@@ -3107,6 +3146,8 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    const key=node.dataset.ptAdminKey;
    if(key)out.push({key,type:'style',node,label:(node.textContent||'Text').trim()});
   });
+  const seen=new Set(out.map(i=>i.key));
+  app.querySelectorAll('[data-pt-admin-key]').forEach(node=>{const key=node.dataset.ptAdminKey;if(!seen.has(key)){seen.add(key);out.push({key,type:'style',node,label:(node.textContent||key).trim().slice(0,75)})}});
   return out;
  }
  function targetByKey(key){return allTargets().find(item=>item.key===key)}
@@ -3116,24 +3157,27 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   registerElements();
   document.querySelectorAll('[data-pt-admin-key]').forEach(node=>{
    const key=node.dataset.ptAdminKey,style=draft.styles[key]||{};
-   node.style.fontFamily=style.fontFamily||'';
-   node.style.fontSize=style.fontSize?style.fontSize+'px':'';
-   node.style.fontWeight=style.fontWeight||'';
-   node.style.color=style.color||'';
-   if(node.matches('.card-title')){
+   remember(node);const original=originals.get(node);
+   node.style.fontFamily=style.fontFamily||original.fontFamily;
+   node.style.fontSize=style.fontSize?style.fontSize+'px':original.fontSize;
+   node.style.fontWeight=style.fontWeight||original.fontWeight;
+   node.style.color=style.color||original.color;
+   node.style.translate=style.x||style.y?offset(style.x)+'px '+offset(style.y)+'px':original.translate;
+   node.style.textAlign=['left','center','right'].includes(style.align)?style.align:original.textAlign;
+   if(node.matches('.card-title')&&Object.prototype.hasOwnProperty.call(node.dataset,'ptAdminOriginalText')){
     const original=node.dataset.ptAdminOriginalText;
     const value=Object.prototype.hasOwnProperty.call(draft.texts,key)?draft.texts[key]:original;
     if(value!==undefined&&node.textContent!==value)node.textContent=value;
    }
   });
-  Object.entries(draft.orders||{}).forEach(([pageId,keys])=>{
-   const page=$(pageId);if(!page||!Array.isArray(keys))return;
-   const cards=[...page.children].filter(node=>node.classList?.contains('card'));
+  groups().forEach(page=>{
+   const id=groupKey(page),keys=Array.isArray(draft.orders[id])?[...new Set(draft.orders[id])]:originalOrders.get(id)||[];
+   const cards=groupCards(page);
    const map=new Map(cards.map(card=>[card.dataset.ptAdminKey,card]));
    const ordered=[...keys.filter(key=>map.has(key)).map(key=>map.get(key)),...cards.filter(card=>!keys.includes(card.dataset.ptAdminKey))];
-   const cardSet=new Set(cards),iter=ordered[Symbol.iterator]();
-   const sequence=[...page.children].map(child=>cardSet.has(child)?iter.next().value:child);
-   const fragment=document.createDocumentFragment();sequence.forEach(node=>node&&fragment.appendChild(node));page.appendChild(fragment);
+   if(cards.every((card,i)=>card===ordered[i]))return;
+   const slots=cards.map(card=>{const marker=document.createComment('visual-card-slot');card.before(marker);return marker});
+   slots.forEach((slot,i)=>slot.replaceWith(ordered[i]));
   });
  }
  function renderTargetOptions(){
@@ -3154,14 +3198,15 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   weightSelect.value=style.fontWeight||'';
   sizeInput.value=style.fontSize||14;sizeValue.textContent=sizeInput.value;
   colorInput.value=style.color||'#31543a';
+  xInput.value=style.x||0;yInput.value=style.y||0;alignInput.value=style.align||'';markSelected();
  }
  function renderArrange(){
   arrange.replaceChildren();
-  document.querySelectorAll('.page').forEach(page=>{
-   const cards=[...page.children].filter(node=>node.classList?.contains('card'));
+  groups().forEach(page=>{
+   const cards=groupCards(page);
    if(!cards.length)return;
-   const group=document.createElement('div');group.dataset.page=page.id;
-   const heading=document.createElement('div');heading.className='pt-admin-section-label';heading.textContent=page.id.replace(/([A-Z])/g,' $1');group.appendChild(heading);
+   const id=groupKey(page),group=document.createElement('div');group.dataset.page=id;
+   const heading=document.createElement('div');heading.className='pt-admin-section-label';heading.textContent=id.replace(/--/g,' / ');group.appendChild(heading);
    cards.forEach(card=>{
     const row=document.createElement('div');row.className='pt-admin-item';row.draggable=true;row.dataset.key=card.dataset.ptAdminKey;
     const handle=document.createElement('span');handle.className='pt-admin-handle';handle.textContent='⠿';
@@ -3176,14 +3221,49 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
      pushUndo();
      const current=[...group.querySelectorAll('.pt-admin-item')].map(el=>el.dataset.key),a=current.indexOf(from),b=current.indexOf(to);
      if(a<0||b<0)return;
-     const [moved]=current.splice(a,1);current.splice(b,0,moved);draft.orders[page.id]=current;
+     const [moved]=current.splice(a,1);current.splice(b,0,moved);draft.orders[id]=current;
      applySettings();renderArrange();renderTargetOptions();setStatus('Panel order changed. Save to keep it.');
     });
    });
    arrange.appendChild(group);
   });
  }
- function renderEditor(){applySettings();renderTargetOptions();renderArrange()}
+ function renderEditor(){applySettings();renderTargetOptions();renderArrange();markSelected()}
+ function setStyle(p,v){if(!selectedKey)return;mutate(()=>{const style={...(draft.styles[selectedKey]||{})};if(v===''||v===0)delete style[p];else style[p]=v;draft.styles[selectedKey]=style})}
+ xInput.addEventListener('change',()=>setStyle('x',offset(xInput.value)));
+ yInput.addEventListener('change',()=>setStyle('y',offset(yInput.value)));
+ alignInput.addEventListener('change',()=>setStyle('align',alignInput.value));
+ $('pt-admin-dock').addEventListener('click',()=>dialog.classList.toggle('pt-admin-left'));
+ function selectNode(n){if(!n)return;selectedKey=n.dataset.ptAdminKey;renderTargetOptions();markSelected();setStatus('Selected: '+(targetByKey(selectedKey)?.label||selectedKey))}
+ app.addEventListener('click',e=>{
+  if(!live())return;
+  if(e.target.closest('nav a[data-page]')&&!e.altKey)return;
+  e.preventDefault();e.stopImmediatePropagation();selectNode(e.target.closest('[data-pt-admin-key]'));
+ },true);
+ ['pointerdown','keydown','submit','change','input','contextmenu','dragstart'].forEach(type=>app.addEventListener(type,e=>{
+  if(!live())return;
+  if(type==='pointerdown'&&e.target.closest('nav a[data-page]'))return;
+  if(type==='keydown'&&e.key==='Tab')return;
+  if(type==='pointerdown'&&e.target.matches('.card[data-pt-admin-key]'))return;
+  if(type==='pointerdown'){e.preventDefault();return}
+  e.preventDefault();e.stopImmediatePropagation();
+ },true));
+ let moving=null;
+ app.addEventListener('pointerdown',e=>{
+  if(!live()||e.button!==0||!e.target.matches('.card[data-pt-admin-key]'))return;
+  moving={card:e.target,x:e.clientX,y:e.clientY,pointer:e.pointerId};e.preventDefault();
+ },true);
+ document.addEventListener('pointerup',e=>{
+  if(!moving)return;const m=moving;moving=null;
+  if(!live()||e.pointerId!==m.pointer||Math.hypot(e.clientX-m.x,e.clientY-m.y)<8)return;
+  const card=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card[data-pt-admin-key]');
+  if(!card||card===m.card||card.parentElement!==m.card.parentElement)return;
+  const group=card.parentElement;if(!groups().includes(group))return;
+  const keys=groupCards(group).map(n=>n.dataset.ptAdminKey),from=keys.indexOf(m.card.dataset.ptAdminKey),to=keys.indexOf(card.dataset.ptAdminKey);
+  if(from<0||to<0)return;pushUndo();keys.splice(to,0,keys.splice(from,1)[0]);draft.orders[groupKey(group)]=keys;
+  selectedKey=m.card.dataset.ptAdminKey;renderEditor();setStatus('Panel moved. Save to keep it.');
+ },true);
+ document.addEventListener('pointercancel',()=>{moving=null},true);
  function mutate(change){
   pushUndo();change();loadTargetControls();applySettings();renderArrange();setStatus('Preview updated. Save to keep it.');
  }
@@ -3205,15 +3285,15 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   catch{setStatus('Could not save settings. Free some device storage and try again.')}
  };
  window.ptAdminReset=function(){
-  try{localStorage.removeItem(storageKey());draft=emptySettings();undoStack=[];renderEditor();setStatus('Custom layout reset. Tracker records were not changed.')}
-  catch{setStatus('Could not reset the visual settings.')}
+  pushUndo();draft=emptySettings();renderEditor();setStatus('Default layout previewed. Undo or Save. Tracker records are unchanged.')
  };
  window.ptAdminClose=function(){
-  draft=readSettings();undoStack=[];applySettings();dialog.close();
+  app.classList.remove('pt-admin-live');draft=readSettings();undoStack=[];applySettings();markSelected();dialog.close();
  };
  window.ptAdminOpen=function(){
   if(!ptCurrentUser||$('trackerApp')?.hidden)return;
-  draft=readSettings();undoStack=[];renderEditor();setStatus('Ready. Your tracker data is separate from these settings.');dialog.showModal();
+  if(dialog.open)return;
+  draft=readSettings();undoStack=[];dialog.show();app.classList.add('pt-admin-live');renderEditor();setStatus('Click supported text or panels. Save keeps visual settings only.');
  };
  window.ptAdminApplySaved=function(){
   if(!ptCurrentUser)return;
@@ -3226,7 +3306,8 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   return result;
  };
  if(ptCurrentUser&&!$('trackerApp')?.hidden)window.ptAdminApplySaved();
- dialog.addEventListener('cancel',()=>{draft=readSettings();undoStack=[];applySettings()});
+ dialog.addEventListener('cancel',e=>{e.preventDefault();window.ptAdminClose()});
+ document.addEventListener('keydown',e=>{if(live()&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();window.ptAdminClose()}},true);
  let commandBuffer='',commandTimer=0;
  document.addEventListener('keydown',event=>{
   if(!ptCurrentUser||$('trackerApp')?.hidden||dialog.open||event.ctrlKey||event.metaKey||event.altKey)return;
