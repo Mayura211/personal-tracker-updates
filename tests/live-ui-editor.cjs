@@ -11,6 +11,30 @@ const assert=require('node:assert/strict');
   await page.locator('#regConfirm').fill('TestPassword123');
   await page.locator('#authRegister button.auth-submit').click();
   await page.locator('#trackerApp').waitFor({state:'visible'});
+  await page.evaluate(()=>{const h=getMonthHabits(hYear,hMonth,true)[0];h.mustDo=true;delete h.mustDoStars;setHabitChecked(hYear,hMonth,h,1,true);ptWriteHabitNote(h,hYear,hMonth,1,'Keep this note');saveAll();renderHabits()});
+  const habitRow=page.locator('#habitGrid .habit-name').first(),star=habitRow.locator('.pt-must-marker');
+  assert.equal(await star.textContent(),'★');
+  const beforePriority=await page.evaluate(()=>JSON.stringify(checks));
+  const form=page.locator('#habitEditorForm'),starSelect=form.locator('[name="mustDoStars"]'),mustDo=form.locator('[name="mustDo"]');
+  for(const count of [3,2,1,3]){
+   await habitRow.locator('button[title="Edit"]').click();
+   assert.equal(await mustDo.isChecked(),true);
+   await starSelect.selectOption(String(count));
+   await form.getByRole('button',{name:'Save habit',exact:true}).click();
+   assert.equal(await star.textContent(),'★'.repeat(count));
+  }
+  await page.reload();
+  await page.locator('#trackerApp').waitFor({state:'visible'});
+  assert.equal(await star.textContent(),'★★★');
+  await habitRow.locator('button[title="Edit"]').click();
+  assert.equal(await starSelect.inputValue(),'3');
+  await mustDo.uncheck();
+  assert.equal(await starSelect.isEnabled(),false);
+  await form.getByRole('button',{name:'Save habit',exact:true}).click();
+  assert.equal(await star.count(),0);
+  assert.equal(await page.evaluate(()=>JSON.stringify(checks)),beforePriority);
+  assert.equal(await page.evaluate(()=>ptHabitNote(getMonthHabits(hYear,hMonth)[0],hYear,hMonth,1)),'Keep this note');
+  console.log('Must Do stars: legacy default, choices, persistence, opt-out and unchanged records passed');
   // Persist a nonempty record before the editor is opened.
   await page.evaluate(()=>{studies.push({id:'editor-fixture',date:'2026-12-01',start:'08:00',end:'09:00',subject:'Editor fixture',hours:1});ptPersist()});
   const key='pt_admin_customizations_v1_editor_test';
