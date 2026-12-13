@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');
   await page.locator('#authRegister button.auth-submit').click();
   await page.locator('#trackerApp').waitFor({state:'visible'});
   // Persist a nonempty record before the editor is opened.
-  await page.evaluate(()=>{studies.push({id:'editor-fixture',date:'2026-12-01',start:'08:00',end:'09:00',subject:'Editor fixture'});ptPersist()});
+  await page.evaluate(()=>{studies.push({id:'editor-fixture',date:'2026-12-01',start:'08:00',end:'09:00',subject:'Editor fixture',hours:1});ptPersist()});
   const key='pt_admin_customizations_v1_editor_test';
   const snapshot=()=>page.evaluate(k=>Object.fromEntries(Object.entries(localStorage).filter(([name])=>name!==k)),key);
   const before=await snapshot();
