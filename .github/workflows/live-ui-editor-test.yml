@@ -1,7 +1,7 @@
 name: Live UI editor regression
 on:
   push:
-    branches: [feature/live-ui-editor]
+    branches: [feature/live-ui-editor, feature/pro-ui-editor]
   pull_request:
     branches: [main]
 permissions:
