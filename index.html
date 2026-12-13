@@ -664,7 +664,8 @@ nav{flex-wrap:wrap}
 #habits .habit-name,#habits .cell{height:44px}
 #habits .habit-name{gap:4px}
 #habits .habit-name .name{flex:1;min-width:0;width:auto}
-#habits .pt-must-marker{font-size:12px;color:#b8872e;flex:none;line-height:1}
+#habits .pt-must-marker{font-size:12px;color:#b8872e;flex:none;line-height:1;white-space:nowrap;letter-spacing:-.5px}
+[data-theme="dark"] #habits .pt-must-marker{color:#e3b85f}
 #habits .pt-note-cell{flex-direction:column;gap:2px}
 #habits .pt-note-btn{display:grid;place-items:center;width:19px;height:16px;padding:0;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--muted);font-size:12px;line-height:1;cursor:pointer}
 #habits .pt-note-btn.has-note{background:var(--sage);color:var(--green);border-color:var(--line)}
@@ -687,6 +688,10 @@ nav{flex-wrap:wrap}
 .pt-must-option{display:flex;align-items:center;gap:9px;padding:10px;background:var(--s2);border:1px solid var(--line);border-radius:8px}
 .pt-must-option input{width:16px;height:16px;accent-color:var(--accent)}
 .pt-must-option small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+.pt-must-settings{display:grid;gap:7px}
+.pt-must-stars-field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;color:var(--muted)}
+.pt-must-stars-field select{font:inherit;color:var(--dark);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px;min-width:120px}
+.pt-must-stars-field[hidden]{display:none}
 #pt-habit-note-dialog h2{margin:0 0 8px;font-size:18px}
 #pt-habit-note-context,.pt-note-help{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
 #pt-habit-note-text{box-sizing:border-box;width:100%;resize:vertical;min-height:100px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--s2);color:var(--dark);font:inherit}
@@ -774,7 +779,10 @@ nav{flex-wrap:wrap}
   <label class="field">Habit name <input name="habitName" required></label>
   <label class="field">Monthly target days (up to scheduled days) <input name="target" type="number" min="1" max="31" required></label>
   <fieldset><legend>Scheduled days</legend><div id="habitWeekdays"></div></fieldset>
-  <label class="pt-must-option"><input type="checkbox" name="mustDo"> <span><b>Must Do</b><small>Mark this habit as essential.</small></span></label>
+  <div class="pt-must-settings">
+   <label class="pt-must-option"><input type="checkbox" name="mustDo"> <span><b>Must Do</b><small>Mark this habit as essential.</small></span></label>
+   <label id="pt-must-stars-field" class="pt-must-stars-field" hidden><span>Priority stars</span><select name="mustDoStars" aria-label="Must Do priority stars" disabled><option value="1">★  —  1 star</option><option value="2">★★  —  2 stars</option><option value="3">★★★  —  3 stars</option></select></label>
+  </div>
   <p id="habitEditorError" role="alert"></p>
   <div class="group"><button class="primary">Save habit</button><button type="button" onclick="document.getElementById('habitEditor').close()">Cancel</button></div>
  </form>
@@ -1407,6 +1415,11 @@ function ptOpenHabitNote(id,d){
  dialog.showModal();input.focus();
 }
 
+// Optional priority is display-only. Legacy Must Do habits retain one star.
+function ptMustDoStars(h){
+ if(h?.mustDo!==true)return 0;
+ return [1,2,3].includes(h.mustDoStars)?h.mustDoStars:1;
+}
 function openHabitEditor(id){
  const y=hYear,m=hMonth,dialog=$('habitEditor'),form=$('habitEditorForm');
  const habit=getMonthHabits(y,m).find(h=>h.id===id);
@@ -1415,6 +1428,10 @@ function openHabitEditor(id){
  form.elements.habitName.value=habit?.name??'';
  form.elements.target.value=habit?.target??20;
  form.elements.mustDo.checked=habit?.mustDo===true;
+ const stars=form.elements.mustDoStars,starField=$('pt-must-stars-field');
+ stars.value=String(ptMustDoStars(habit)||1);
+ const syncStars=()=>{const enabled=form.elements.mustDo.checked;starField.hidden=!enabled;stars.disabled=!enabled};
+ form.elements.mustDo.onchange=syncStars;syncStars();
  $('habitWeekdays').innerHTML=[1,2,3,4,5,6,0].map(day=>
   `<label><input type="checkbox" name="weekday" value="${day}" ${!habit?.weekdays||habit.weekdays.includes(day)?'checked':''}>${weekdays[day]}</label>`
  ).join('');
@@ -1429,7 +1446,10 @@ function openHabitEditor(id){
   }
   const habits=getMonthHabits(y,m,true);
   const item=habits.find(h=>h.id===id);
-  const changes={name,target:Number(form.elements.target.value),weekdays:selected,mustDo:form.elements.mustDo.checked};
+  const mustDo=form.elements.mustDo.checked;
+  const changes={name,target:Number(form.elements.target.value),weekdays:selected,mustDo};
+  if(mustDo)changes.mustDoStars=[1,2,3].includes(Number(stars.value))?Number(stars.value):1;
+  else if(item)delete item.mustDoStars;
   if(item)Object.assign(item,changes);
   else habits.push({id:Date.now().toString(),...changes});
   saveAll();dialog.close();renderHabits();
@@ -1547,7 +1567,7 @@ function renderHabits(){
   html+=`<div class="habit-name">
    <button title="Edit" onclick="editHabit('${h.id}')">✎</button>
    <button title="Delete" onclick="deleteHabit('${h.id}')">×</button>
-   ${h.mustDo===true?'<span class="pt-must-marker" title="Must Do" aria-label="Must Do">★</span>':''}
+   ${ptMustDoStars(h)?'<span class="pt-must-marker" title="Must Do · '+ptMustDoStars(h)+' star'+(ptMustDoStars(h)===1?'':'s')+'" aria-label="Must Do, '+ptMustDoStars(h)+' star'+(ptMustDoStars(h)===1?'':'s')+'">'+'★'.repeat(ptMustDoStars(h))+'</span>':''}
    <span class="name" title="${esc(h.name)} · ${h.weekdays?.length===7||!h.weekdays?'Every day':h.weekdays.map(d=>weekdays[d]).join(', ')}">${esc(h.name)}</span>
   </div>`;
 
@@ -2192,6 +2212,7 @@ function validateBackup(data){
   (h.weekdays===undefined||(Array.isArray(h.weekdays)&&h.weekdays.length>0&&
    new Set(h.weekdays).size===h.weekdays.length&&h.weekdays.every(d=>Number.isInteger(d)&&d>=0&&d<=6)))&&
   (h.mustDo===undefined||typeof h.mustDo==='boolean')&&
+  (h.mustDoStars===undefined||[1,2,3].includes(h.mustDoStars))&&
   (h.dailyNotes===undefined||(object(h.dailyNotes)&&Object.entries(h.dailyNotes).every(([key,value])=>validDate(key)&&(typeof value==='string'?value.length<=500:Array.isArray(value)&&value.length>0&&value.every(note=>typeof note==='string'&&note.length<=500)))));
  const validSession=r=>validDate(r.date)&&time(r.start)&&time(r.end)&&Number.isFinite(r.hours)&&r.hours>0&&r.hours<24;
  if(!object(map)||!Object.entries(map).every(([key,list])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(key)&&validList(list,h=>validHabit(h)&&Object.keys(h.dailyNotes||{}).every(date=>date.slice(0,7)===key)))||

@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
 function between(a,b){const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i);return html.slice(i,j);}
-const functions=between('function getMonthHabits','function saveAll')+between('function ptHabitNote(','function ptOpenHabitNote(')+between('function validateBackup','$(\x27importFile\x27).onchange');
+const functions=between('function getMonthHabits','function saveAll')+between('function ptHabitNote(','function ptOpenHabitNote(')+between('function ptMustDoStars','function openHabitEditor')+between('function validateBackup','$(\x27importFile\x27).onchange');
 const old={id:'1',name:'Read',target:20},habitsMap={'2026-11':[old]},checks={'2026-11-1-01':true},achState={};
 const pad2=v=>String(v).padStart(2,'0'),dateKey=(y,m,d)=>y+'-'+pad2(m+1)+'-'+pad2(d),monthDays=(y,m)=>new Date(y,m+1,0).getDate();
 const parseISO=x=>new Date(x+'T12:00:00'),addDays=(x,n)=>{const d=parseISO(x);d.setDate(d.getDate()+n);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());};
@@ -11,6 +11,10 @@ const {ptWriteHabitNote:write,ptHabitNote:read,getMonthHabits:get,validateBackup
 const snapshot=JSON.stringify(checks);
 assert.equal(read(old,2026,10,1),'');
 old.mustDo=true;
+assert.equal(context.ptMustDoStars(old),1);
+assert.equal(context.ptMustDoStars({mustDo:false,mustDoStars:3}),0);
+assert.equal(context.ptMustDoStars({mustDo:true,mustDoStars:9}),1);
+old.mustDoStars=3;assert.equal(context.ptMustDoStars(old),3);
 assert.equal(write(old,2026,10,1,'<script> literal note'),true);
 assert.equal(read(old,2026,10,1),'<script> literal note');
 assert.equal(write(old,2026,10,2,'Second day'),true);
@@ -19,7 +23,7 @@ assert.equal(write(old,2026,11,10,'future'),false);
 assert.equal(write(old,2026,10,31,'invalid'),false);
 assert.equal(write(old,2026,10,1,'x'.repeat(501)),false);
 const december=get(2026,11,true)[0];
-assert.equal(december.mustDo,true);assert.equal(december.dailyNotes,undefined);
+assert.equal(december.mustDo,true);assert.equal(december.mustDoStars,3);december.mustDoStars=2;assert.equal(old.mustDoStars,3);assert.equal(december.dailyNotes,undefined);
 assert.equal(write(december,2026,11,1,'December note'),true);
 assert.equal(read(old,2026,10,1),'<script> literal note');
 assert.equal(write(old,2026,10,2,''),true);assert.equal(read(old,2026,10,2),'');
@@ -27,6 +31,9 @@ assert.equal(JSON.stringify(checks),snapshot);
 const backup={habitsMap,checks,studies:[],sleeps:[],achievements:{}};
 const restored=validate(JSON.parse(JSON.stringify(backup)));
 assert.equal(restored.pt_habits_map['2026-11'][0].mustDo,true);
+assert.equal(restored.pt_habits_map['2026-11'][0].mustDoStars,3);
+assert.equal(restored.pt_habits_map['2026-12'][0].mustDoStars,2);
+assert.throws(()=>validate({habitsMap:{'2026-11':[{id:'1',name:'Old',target:20,mustDo:true,mustDoStars:4}]},checks:{},studies:[],sleeps:[]}));
 assert.equal(restored.pt_habits_map['2026-12'][0].dailyNotes['2026-12-01'],'December note');
 assert.equal(validate({habitsMap:{'2026-11':[{id:'1',name:'Old',target:20}]},checks:{},studies:[],sleeps:[]}).pt_habits_map['2026-11'][0].name,'Old');
 assert.throws(()=>validate({habitsMap:{'2026-11':[{id:'1',name:'Old',target:20,dailyNotes:{'2026-12-01':'wrong month'}}]},checks:{},studies:[],sleeps:[]}));
