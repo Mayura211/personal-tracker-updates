@@ -1,0 +1,52 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  await page.goto('http://127.0.0.1:8765/index.html');
+  await page.locator('#authLogin a').click();
+  await page.locator('#regUser').fill('editor_test');
+  await page.locator('#regPass').fill('TestPassword123');
+  await page.locator('#regConfirm').fill('TestPassword123');
+  await page.locator('#authRegister button.auth-submit').click();
+  await page.locator('#trackerApp').waitFor({state:'visible'});
+  // Persist a nonempty record before the editor is opened.
+  await page.evaluate(()=>{studies.push({id:'editor-fixture',date:'2026-12-01',start:'08:00',end:'09:00',subject:'Editor fixture'});ptPersist()});
+  const key='pt_admin_customizations_v1_editor_test';
+  const snapshot=()=>page.evaluate(k=>Object.fromEntries(Object.entries(localStorage).filter(([name])=>name!==k)),key);
+  const before=await snapshot();
+  const heading=page.locator('#habits .card-title').filter({hasText:'Daily Habit Performance (This Month)'}).first();
+  const order=()=>page.locator('#habits > .top > .card').evaluateAll(nodes=>nodes.map(n=>n.dataset.ptAdminKey));
+  await page.locator('body').click({position:{x:5,y:5}});
+  await page.keyboard.type('/admin mode');
+  await page.locator('#pt-admin-dialog[open]').waitFor();
+  const initial=await order();
+  await heading.click();
+  assert.equal(await page.locator('#pt-admin-target').inputValue(),await heading.getAttribute('data-pt-admin-key'));
+  await page.locator('#pt-admin-font').selectOption('Arial,sans-serif');
+  assert.match(await heading.evaluate(n=>n.style.fontFamily),/Arial/);
+  await page.locator('#pt-admin-x').fill('10');
+  await page.locator('#pt-admin-x').press('Tab');
+  assert.match(await heading.evaluate(n=>n.style.translate),/^10px(?: 0px)?$/);
+  await page.locator('#pt-admin-dialog button').filter({hasText:'Undo'}).click();
+  assert.equal(await heading.evaluate(n=>n.style.translate),'');
+  const rows=page.locator('#pt-admin-arrange [data-page="habits--top"] .pt-admin-item');
+  await rows.nth(0).dragTo(rows.nth(1));
+  assert.deepEqual(await order(),[initial[1],initial[0],initial[2]]);
+  await page.locator('#pt-admin-dialog button').filter({hasText:'Reset'}).click();
+  assert.deepEqual(await order(),initial);
+  await page.locator('#pt-admin-dialog button').filter({hasText:'Undo'}).click();
+  assert.deepEqual(await order(),[initial[1],initial[0],initial[2]]);
+  await page.locator('#pt-admin-dialog button').filter({hasText:'Save'}).click();
+  assert.deepEqual(await snapshot(),before,'Editor changed tracker storage');
+  await page.locator('#pt-admin-dialog button').filter({hasText:'Close'}).click();
+  assert.equal(await page.locator('#pt-admin-dialog').evaluate(n=>n.open),false);
+  await page.reload();
+  await page.locator('#trackerApp').waitFor({state:'visible'});
+  assert.deepEqual(await order(),[initial[1],initial[0],initial[2]]);
+  assert.match(await heading.evaluate(n=>n.style.fontFamily),/Arial/);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('pt_snapshot_editor_test')).pt_studies.some(x=>x.id==='editor-fixture')),true);
+  console.log('Live editor: selection, styling, ordering, reset, undo, persistence, data isolation passed');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
