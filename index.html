@@ -3117,7 +3117,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  const props=['fontFamily','fontSize','fontWeight','color','translate','textAlign','display','backgroundColor','borderColor','borderRadius','padding'];
  const offset=v=>Math.max(-400,Math.min(400,Math.round(Number(v)||0)));
  const bgInput=$('pt-admin-bg'),borderInput=$('pt-admin-border'),radiusInput=$('pt-admin-radius'),paddingInput=$('pt-admin-padding');
- const renameExcluded=new Set(['signedInAs','themeBtn','hMonth','hYear','hPercent','hTotal','habitGoodLevel','studyFormTitle','sleepFormTitle','studySaveBtn','sleepSaveBtn','studyTotal','studySessions','studyAverage','studyBest','sleepTotal','sleepAverage','sleepGood','sleepDays','pt-motivation-summary','pt-live-clock']);
+ const renameExcluded=new Set(['signedInAs','themeBtn','hMonth','hYear','hPercent','hTotal','habitGoodLevel','studyFormTitle','sleepFormTitle','studySaveBtn','sleepSaveBtn','studyTotal','studySessions','studyAverage','studyBest','sleepTotal','sleepAverage','sleepGood','sleepDays','pt-live-clock']);
  const dynamicSelector='#habitGrid,#habitMeters,#habitTop,#habitWeeks,#studyWeeks,#sleepWeeks,#studyHistoryGroups,#sleepHistoryGroups,#pt-motivation-options,canvas,table,.habit-grid,.week-cards,.history-summary,[role="status"],.mini-cal';
  const textNodes=new WeakMap();
  function renameable(n){
@@ -3125,6 +3125,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    [...n.childNodes].some(c=>c.nodeType===3&&c.nodeValue.trim())&&!n.matches('.ring-value,.month,.year')&&!n.closest('.account-actions span,.pt-update-bar');
  }
  function rememberText(n){
+  if(n.id==='pt-motivation-summary'){n.dataset.ptAdminOriginalText='Checklist motivation';return}
   if(!renameable(n)&&!n.hasAttribute('data-pt-admin-original-text'))return;
   if(!textNodes.has(n)){
    const nodes=[...n.childNodes].filter(c=>c.nodeType===3&&c.nodeValue.trim());
@@ -3134,6 +3135,13 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   }
  }
  function setDisplayText(n,value){
+  if(n.id==='pt-motivation-summary'){
+   const suffix=n.textContent.match(/ · \d+ items?$/)?.[0]||'';
+   const label=String(value||'Checklist motivation').trim()||'Checklist motivation';
+   const next=label+suffix;
+   if(n.textContent!==next)n.textContent=next;
+   return;
+  }
   rememberText(n);let entries=textNodes.get(n);if(!entries)return;
   if(entries.some(e=>e.node.parentNode!==n)){textNodes.delete(n);rememberText(n);entries=textNodes.get(n);if(!entries)return}
   const custom=Object.prototype.hasOwnProperty.call(draft.texts,n.dataset.ptAdminKey);
@@ -3372,6 +3380,19 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  window.ptAdminApplySaved=function(){
   if(!ptCurrentUser)return;
   draft=readSettings();applySettings();
+ };
+ // Reapply the saved display label after the motivation list is rendered.
+ // The original renderer remains responsible for counting and storing items.
+ const ptAdminOriginalRenderMotivation=ptRenderChecklistMotivation;
+ ptRenderChecklistMotivation=function(){
+  const result=ptAdminOriginalRenderMotivation.apply(this,arguments);
+  const summary=$('pt-motivation-summary');
+  if(summary&&ptCurrentUser){
+   const settings=live()?draft:readSettings();
+   const title=settings.texts['live-id-pt-motivation-summary']??'Checklist motivation';
+   setDisplayText(summary,String(title).slice(0,120));
+  }
+  return result;
  };
  const ptAdminOriginalEnterApp=ptEnterApp;
  ptEnterApp=function(){
