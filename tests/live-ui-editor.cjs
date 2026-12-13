@@ -11,7 +11,8 @@ const assert=require('node:assert/strict');
   await page.locator('#regConfirm').fill('TestPassword123');
   await page.locator('#authRegister button.auth-submit').click();
   await page.locator('#trackerApp').waitFor({state:'visible'});
-  await page.evaluate(()=>{const h=getMonthHabits(hYear,hMonth,true)[0];h.mustDo=true;delete h.mustDoStars;setHabitChecked(hYear,hMonth,h,1,true);ptWriteHabitNote(h,hYear,hMonth,1,'Keep this note');saveAll();renderHabits()});
+  // New accounts can have no habits; explicitly seed a legacy habit.
+  await page.evaluate(()=>{const list=getMonthHabits(hYear,hMonth,true);if(!list.length)list.push({id:'priority-fixture',name:'Priority test habit',target:20,weekdays:[0,1,2,3,4,5,6]});const h=list[0];h.mustDo=true;delete h.mustDoStars;setHabitChecked(hYear,hMonth,h,1,true);ptWriteHabitNote(h,hYear,hMonth,1,'Keep this note');saveAll();renderHabits()});
   const habitRow=page.locator('#habitGrid .habit-name').first(),star=habitRow.locator('.pt-must-marker');
   assert.equal(await star.textContent(),'★');
   const beforePriority=await page.evaluate(()=>JSON.stringify(checks));
