@@ -3146,7 +3146,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  function markSelected(){app.querySelectorAll('[data-pt-admin-selected]').forEach(n=>n.removeAttribute('data-pt-admin-selected'));if(live())targetByKey(selectedKey)?.node.setAttribute('data-pt-admin-selected','')}
  function registerStaticText(){
   const roots=[...app.querySelectorAll(':scope > header,:scope > nav,.page > .toolbar,.page .card')];
-  roots.forEach(root=>root.querySelectorAll('h1,h2,h3,h4,p,small,strong,label,summary,button,a,.label,.card-title,span').forEach(n=>{
+  roots.forEach(root=>root.querySelectorAll('h1,h2,h3,h4,p,small,strong,label,summary,button,a,.label,.card-title,span,.ring-value,.month,.year,time').forEach(n=>{
    if(n.dataset.ptAdminKey){rememberText(n);return}
    if(!n.textContent.trim()||n.closest(dynamicSelector)||(!renameable(n)&&n.children.length))return;
    if(n.closest('.card')&&n.closest('.card')!==root)return;
