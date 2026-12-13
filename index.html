@@ -3042,33 +3042,50 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 #trackerApp.pt-admin-live [data-pt-admin-key]:hover{outline:1px dashed #7499ff;outline-offset:2px}
 #trackerApp.pt-admin-live [data-pt-admin-selected]{outline:2px solid #5682ef!important;outline-offset:3px}
 #trackerApp.pt-admin-live .card[data-pt-admin-key]{cursor:grab}
+#trackerApp.pt-admin-live [data-pt-admin-selected]{cursor:move;touch-action:none}
+#trackerApp.pt-admin-live{user-select:none}
+#pt-admin-dialog .pt-admin-head{position:sticky;top:0;background:var(--surface);z-index:2;flex-wrap:wrap}
+#pt-admin-dialog .pt-admin-foot{box-shadow:0 -6px 18px #0000000c}
+#pt-admin-dialog .pt-admin-panel h3{font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+#pt-admin-dialog button:disabled{opacity:.45}
+#pt-admin-dialog .pt-admin-tools{display:flex;gap:6px;margin:7px 0;flex-wrap:wrap}
+#pt-admin-dialog .pt-admin-tools button{flex:1}
+#pt-admin-dialog .pt-admin-tools button[aria-pressed=true]{border-color:var(--accent);background:var(--sel);color:var(--green)}
+#pt-admin-dialog .pt-admin-selection{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 </style>
 <dialog id="pt-admin-dialog" aria-labelledby="pt-admin-title">
  <div class="pt-admin-shell">
   <header class="pt-admin-head">
-   <div><h2 id="pt-admin-title">Personalize your tracker</h2><p>Live UI Editor · Click text or panels in the tracker. Alt-click a navigation tab to select it.</p></div>
+   <div><h2 id="pt-admin-title">UI Design Studio</h2><p>Click to select · Drag to move · Edit properties live.</p></div>
    <div class="pt-admin-actions"><button type="button" class="pt-admin-button" id="pt-admin-dock">Move editor</button><button type="button" class="pt-admin-button" onclick="ptAdminClose()">Close</button></div>
   </header>
   <div class="pt-admin-body">
    <section class="pt-admin-panel">
-    <h3>Text and style</h3>
-    <label class="pt-admin-label" for="pt-admin-target">Choose a heading or panel</label>
+    <h3>Inspector</h3><div class="pt-admin-tools"><button type="button" class="pt-admin-button" id="pt-admin-select-mode" aria-pressed="true">Select / Move</button><button type="button" class="pt-admin-button" id="pt-admin-nav-mode" aria-pressed="false">Navigate</button></div><div class="pt-admin-selection" id="pt-admin-selection"></div>
+    <label class="pt-admin-label" for="pt-admin-target">Selected element</label>
     <select id="pt-admin-target" class="pt-admin-select"></select>
-    <label class="pt-admin-label" for="pt-admin-text">Heading text</label>
-    <textarea id="pt-admin-text" class="pt-admin-textarea" maxlength="120" placeholder="Select a heading to edit"></textarea>
+    <label class="pt-admin-label" for="pt-admin-text">Display text / Rename</label>
+    <textarea id="pt-admin-text" class="pt-admin-textarea" maxlength="120" placeholder="Select text to rename"></textarea>
     <div class="pt-admin-control-row">
      <div><label class="pt-admin-label" for="pt-admin-font">Font</label><select id="pt-admin-font" class="pt-admin-select"><option value="">Use tracker font</option><option value="'Plus Jakarta Sans',sans-serif">Plus Jakarta Sans</option><option value="Arial,sans-serif">Arial</option><option value="Georgia,serif">Georgia</option><option value="monospace">Monospace</option></select></div>
-     <div><label class="pt-admin-label" for="pt-admin-size">Text size <span id="pt-admin-size-value">14</span> px</label><input id="pt-admin-size" class="pt-admin-range" type="range" min="10" max="36" value="14"></div>
+     <div><label class="pt-admin-label" for="pt-admin-size">Text size <span id="pt-admin-size-value">14</span> px</label><input id="pt-admin-size" class="pt-admin-range" type="range" min="8" max="72" value="14"></div>
      <div class="pt-admin-wide"><label class="pt-admin-label" for="pt-admin-weight">Font weight</label><select id="pt-admin-weight" class="pt-admin-select"><option value="">Use default</option><option value="400">Normal</option><option value="500">Medium</option><option value="600">Semi-bold</option><option value="700">Bold</option><option value="800">Extra-bold</option></select></div>
     </div>
     <label class="pt-admin-label" for="pt-admin-color">Text color</label>
     <input id="pt-admin-color" class="pt-admin-input pt-admin-color" type="color" value="#31543a">
     <div class="pt-admin-control-row">
-     <div><label class="pt-admin-label" for="pt-admin-x">Horizontal offset (px)</label><input id="pt-admin-x" class="pt-admin-input" type="number" min="-120" max="120" value="0"></div>
-     <div><label class="pt-admin-label" for="pt-admin-y">Vertical offset (px)</label><input id="pt-admin-y" class="pt-admin-input" type="number" min="-120" max="120" value="0"></div>
+     <div><label class="pt-admin-label" for="pt-admin-x">Horizontal offset (px)</label><input id="pt-admin-x" class="pt-admin-input" type="number" min="-400" max="400" value="0"></div>
+     <div><label class="pt-admin-label" for="pt-admin-y">Vertical offset (px)</label><input id="pt-admin-y" class="pt-admin-input" type="number" min="-400" max="400" value="0"></div>
      <div class="pt-admin-wide"><label class="pt-admin-label" for="pt-admin-align">Text alignment</label><select id="pt-admin-align" class="pt-admin-select"><option value="">Original</option><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
     </div>
-    <p class="pt-admin-hint">Preview on the actual app. Normal tracker actions are blocked in editor mode. Offsets are visual; use panel ordering for larger changes.</p>
+    <div class="pt-admin-control-row">
+     <div><label class="pt-admin-label" for="pt-admin-bg">Background</label><input id="pt-admin-bg" class="pt-admin-input pt-admin-color" type="color" value="#ffffff"></div>
+     <div><label class="pt-admin-label" for="pt-admin-border">Border color</label><input id="pt-admin-border" class="pt-admin-input pt-admin-color" type="color" value="#d0d0d0"></div>
+     <div><label class="pt-admin-label" for="pt-admin-radius">Corner radius (px)</label><input id="pt-admin-radius" class="pt-admin-input" type="number" min="0" max="60" placeholder="Default"></div>
+     <div><label class="pt-admin-label" for="pt-admin-padding">Padding (px)</label><input id="pt-admin-padding" class="pt-admin-input" type="number" min="0" max="48" placeholder="Default"></div>
+    </div>
+    <div class="pt-admin-tools"><button type="button" class="pt-admin-button" id="pt-admin-reset-element">Reset element</button><button type="button" class="pt-admin-button" id="pt-admin-reset-position">Reset position</button></div>
+    <p class="pt-admin-hint">Drag text directly. Drag empty panel space to reorder cards; Shift-drag to offset a panel. Navigate switches pages only. Live data values are style-only.</p>
    </section>
    <section class="pt-admin-panel">
     <h3>Arrange panels</h3>
@@ -3079,7 +3096,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   <footer class="pt-admin-foot">
    <div id="pt-admin-status" class="pt-admin-status" role="status">Ready to customize.</div>
    <div class="pt-admin-actions">
-    <button type="button" class="pt-admin-button" onclick="ptAdminUndo()">Undo</button>
+    <button type="button" class="pt-admin-button" id="pt-admin-undo" onclick="ptAdminUndo()">Undo</button><button type="button" class="pt-admin-button" id="pt-admin-redo" onclick="ptAdminRedo()">Redo</button>
     <button type="button" class="pt-admin-button" onclick="ptAdminReset()">Reset</button>
     <button type="button" class="pt-admin-button primary" onclick="ptAdminSave()">Save</button>
    </div>
@@ -3090,25 +3107,52 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 <script>
 (function(){
  const dialog=$('pt-admin-dialog'),targetSelect=$('pt-admin-target'),textInput=$('pt-admin-text'),fontSelect=$('pt-admin-font'),weightSelect=$('pt-admin-weight'),sizeInput=$('pt-admin-size'),sizeValue=$('pt-admin-size-value'),colorInput=$('pt-admin-color'),arrange=$('pt-admin-arrange'),status=$('pt-admin-status');
- let draft={texts:{},styles:{},orders:{}},undoStack=[],selectedKey='',draggedKey='';
+ let draft={texts:{},styles:{},orders:{}},undoStack=[],redoStack=[],selectedKey='',draggedKey='',navigateMode=false;
  const originals=new WeakMap(),originalOrders=new Map(),app=$('trackerApp');
  const xInput=$('pt-admin-x'),yInput=$('pt-admin-y'),alignInput=$('pt-admin-align');
  const live=()=>dialog.open&&app.classList.contains('pt-admin-live');
  const groups=()=>[...app.querySelectorAll('.page,.page > .top,.page > .bottom')];
  const groupKey=g=>g.classList.contains('page')?g.id:g.closest('.page').id+'--'+(g.classList.contains('top')?'top':'bottom');
  const groupCards=g=>[...g.children].filter(n=>n.classList?.contains('card'));
- const props=['fontFamily','fontSize','fontWeight','color','translate','textAlign'];
- const offset=v=>Math.max(-120,Math.min(120,Number(v)||0));
+ const props=['fontFamily','fontSize','fontWeight','color','translate','textAlign','display','backgroundColor','borderColor','borderRadius','padding'];
+ const offset=v=>Math.max(-400,Math.min(400,Math.round(Number(v)||0)));
+ const bgInput=$('pt-admin-bg'),borderInput=$('pt-admin-border'),radiusInput=$('pt-admin-radius'),paddingInput=$('pt-admin-padding');
+ const renameExcluded=new Set(['signedInAs','themeBtn','hMonth','hYear','hPercent','hTotal','habitGoodLevel','studyFormTitle','sleepFormTitle','studySaveBtn','sleepSaveBtn','studyTotal','studySessions','studyAverage','studyBest','sleepTotal','sleepAverage','sleepGood','sleepDays','pt-motivation-summary','pt-live-clock']);
+ const dynamicSelector='#habitGrid,#habitMeters,#habitTop,#habitWeeks,#studyWeeks,#sleepWeeks,#studyHistoryGroups,#sleepHistoryGroups,#pt-motivation-options,canvas,table,.habit-grid,.week-cards,.history-summary,[role="status"],.mini-cal';
+ const textNodes=new WeakMap();
+ function renameable(n){
+  return !renameExcluded.has(n.id)&&!n.closest(dynamicSelector)&&n.matches('h1,h2,h3,h4,p,small,label,summary,button,a,.label,.card-title,span,strong')&&
+   [...n.childNodes].some(c=>c.nodeType===3&&c.nodeValue.trim())&&!n.matches('.ring-value,.month,.year')&&!n.closest('.account-actions span,.pt-update-bar');
+ }
+ function rememberText(n){
+  if(!renameable(n)&&!n.hasAttribute('data-pt-admin-original-text'))return;
+  if(!textNodes.has(n)){
+   const nodes=[...n.childNodes].filter(c=>c.nodeType===3&&c.nodeValue.trim());
+   if(!nodes.length)return;
+   textNodes.set(n,nodes.map(c=>({node:c,value:c.nodeValue})));
+   if(!n.hasAttribute('data-pt-admin-original-text'))n.dataset.ptAdminOriginalText=nodes.map(c=>c.nodeValue.trim()).join(' ');
+  }
+ }
+ function setDisplayText(n,value){
+  rememberText(n);let entries=textNodes.get(n);if(!entries)return;
+  if(entries.some(e=>e.node.parentNode!==n)){textNodes.delete(n);rememberText(n);entries=textNodes.get(n);if(!entries)return}
+  const custom=Object.prototype.hasOwnProperty.call(draft.texts,n.dataset.ptAdminKey);
+  entries.forEach((e,i)=>{const next=custom?(i===0?value:''):e.value;if(e.node.nodeValue!==next)e.node.nodeValue=next});
+ }
+ function setNavigate(v){navigateMode=v;$('pt-admin-select-mode').setAttribute('aria-pressed',String(!v));$('pt-admin-nav-mode').setAttribute('aria-pressed',String(v));setStatus(v?'Navigate: select a page tab.':'Select and drag elements.')}
+ $('pt-admin-select-mode').addEventListener('click',()=>setNavigate(false));
+ $('pt-admin-nav-mode').addEventListener('click',()=>setNavigate(true));
  function remember(n){if(!originals.has(n))originals.set(n,Object.fromEntries(props.map(p=>[p,n.style[p]||''])))}
  function markSelected(){app.querySelectorAll('[data-pt-admin-selected]').forEach(n=>n.removeAttribute('data-pt-admin-selected'));if(live())targetByKey(selectedKey)?.node.setAttribute('data-pt-admin-selected','')}
  function registerStaticText(){
   const roots=[...app.querySelectorAll(':scope > header,:scope > nav,.page > .toolbar,.page .card')];
   roots.forEach(root=>root.querySelectorAll('h1,h2,h3,h4,p,small,strong,label,summary,button,a,.label,.card-title,span').forEach(n=>{
-   if(n.dataset.ptAdminKey||n.children.length||!n.textContent.trim()||n.closest('#habitGrid,#habitMeters,#habitTop,#habitWeeks,#studyWeeks,#sleepWeeks,#studyHistoryGroups,#sleepHistoryGroups,#pt-motivation-options,canvas,table,.habit-grid,.week-cards,.history-summary,[role="status"]'))return;
+   if(n.dataset.ptAdminKey){rememberText(n);return}
+   if(!n.textContent.trim()||n.closest(dynamicSelector)||(!renameable(n)&&n.children.length))return;
    if(n.closest('.card')&&n.closest('.card')!==root)return;
    const path=[];for(let p=n;p&&p!==root;p=p.parentElement){if(!p.parentElement)return;path.unshift(p.tagName.toLowerCase()+'-'+[...p.parentElement.children].indexOf(p))}
    const base=root.id||root.dataset.ptAdminKey||(root.closest('.page')?.id||'tracker')+'-'+root.tagName.toLowerCase()+(root.classList.contains('toolbar')?'-toolbar':'');
-   n.dataset.ptAdminKey=n.id?'live-id-'+n.id:'live-'+base+'--'+path.join('-');
+   n.dataset.ptAdminKey=n.id?'live-id-'+n.id:'live-'+base+'--'+path.join('-');rememberText(n);
   }));
  }
  const clone=value=>JSON.parse(JSON.stringify(value));
@@ -3132,7 +3176,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    });
    if(!originalOrders.has(id))originalOrders.set(id,groupCards(group).map(c=>c.dataset.ptAdminKey));
   });
-  registerStaticText();
+  registerStaticText();app.querySelectorAll('[data-pt-admin-key]').forEach(rememberText);
  }
  function allTargets(){
   registerElements();
@@ -3144,14 +3188,15 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
   });
   document.querySelectorAll('#pt-checklist-motivation .pt-motivation-lead').forEach(node=>{
    const key=node.dataset.ptAdminKey;
-   if(key)out.push({key,type:'style',node,label:(node.textContent||'Text').trim()});
+   if(key)out.push({key,type:node.hasAttribute('data-pt-admin-original-text')?'text':'style',node,label:(node.textContent||'Text').trim()});
   });
   const seen=new Set(out.map(i=>i.key));
-  app.querySelectorAll('[data-pt-admin-key]').forEach(node=>{const key=node.dataset.ptAdminKey;if(!seen.has(key)){seen.add(key);out.push({key,type:'style',node,label:(node.textContent||key).trim().slice(0,75)})}});
+  app.querySelectorAll('[data-pt-admin-key]').forEach(node=>{const key=node.dataset.ptAdminKey;if(!seen.has(key)){seen.add(key);out.push({key,type:node.hasAttribute('data-pt-admin-original-text')?'text':'style',node,label:(node.dataset.ptAdminOriginalText||node.textContent||key).trim().slice(0,75)})}});
   return out;
  }
  function targetByKey(key){return allTargets().find(item=>item.key===key)}
- function pushUndo(){undoStack.push(clone(draft));if(undoStack.length>40)undoStack.shift()}
+ function historyButtons(){$('pt-admin-undo').disabled=!undoStack.length;$('pt-admin-redo').disabled=!redoStack.length}
+ function pushUndo(){undoStack.push(clone(draft));if(undoStack.length>80)undoStack.shift();redoStack=[];historyButtons()}
  function setStatus(message){status.textContent=message}
  function applySettings(){
   registerElements();
@@ -3162,13 +3207,15 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    node.style.fontSize=style.fontSize?style.fontSize+'px':original.fontSize;
    node.style.fontWeight=style.fontWeight||original.fontWeight;
    node.style.color=style.color||original.color;
+   node.style.display=original.display;
+   if((style.x||style.y)&&getComputedStyle(node).display==='inline')node.style.display='inline-block';
    node.style.translate=style.x||style.y?offset(style.x)+'px '+offset(style.y)+'px':original.translate;
    node.style.textAlign=['left','center','right'].includes(style.align)?style.align:original.textAlign;
-   if(node.matches('.card-title')&&Object.prototype.hasOwnProperty.call(node.dataset,'ptAdminOriginalText')){
-    const original=node.dataset.ptAdminOriginalText;
-    const value=Object.prototype.hasOwnProperty.call(draft.texts,key)?draft.texts[key]:original;
-    if(value!==undefined&&node.textContent!==value)node.textContent=value;
-   }
+   node.style.backgroundColor=style.backgroundColor||original.backgroundColor;
+   node.style.borderColor=style.borderColor||original.borderColor;
+   node.style.borderRadius=Number.isFinite(style.radius)?Math.max(0,Math.min(60,style.radius))+'px':original.borderRadius;
+   node.style.padding=Number.isFinite(style.padding)?Math.max(0,Math.min(48,style.padding))+'px':original.padding;
+   if(node.hasAttribute('data-pt-admin-original-text'))setDisplayText(node,String(draft.texts[key]??node.dataset.ptAdminOriginalText).slice(0,120));
   });
   groups().forEach(page=>{
    const id=groupKey(page),keys=Array.isArray(draft.orders[id])?[...new Set(draft.orders[id])]:originalOrders.get(id)||[];
@@ -3191,13 +3238,17 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  function loadTargetControls(){
   const item=targetByKey(selectedKey);if(!item)return;
   textInput.disabled=item.type!=='text';
-  textInput.value=item.type==='text'?(draft.texts[item.key]??item.node.textContent):'';
-  textInput.placeholder=item.type==='text'?'Type a new heading':'Choose a heading to edit';
+  textInput.value=item.type==='text'?(draft.texts[item.key]??item.node.dataset.ptAdminOriginalText??item.node.textContent):'';
+  textInput.placeholder=item.type==='text'?'Type a new display label':'Data values and panels are style-only';$('pt-admin-selection').textContent=item.type.toUpperCase()+' · '+item.label;
   const style=draft.styles[item.key]||{};
   fontSelect.value=style.fontFamily||'';
   weightSelect.value=style.fontWeight||'';
-  sizeInput.value=style.fontSize||14;sizeValue.textContent=sizeInput.value;
-  colorInput.value=style.color||'#31543a';
+  const computed=getComputedStyle(item.node);
+  const hex=(value,fallback)=>{if(/^#[0-9a-f]{6}$/i.test(value||''))return value;const m=(value||'').match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/);return m?'#'+m.slice(1,4).map(x=>Number(x).toString(16).padStart(2,'0')).join(''):fallback};
+  sizeInput.value=style.fontSize||Math.round(parseFloat(computed.fontSize)||14);sizeValue.textContent=sizeInput.value;
+  colorInput.value=hex(style.color||computed.color,'#31543a');
+  bgInput.value=hex(style.backgroundColor||computed.backgroundColor,'#ffffff');borderInput.value=hex(style.borderColor||computed.borderTopColor,'#d0d0d0');
+  radiusInput.value=style.radius??'';paddingInput.value=style.padding??'';
   xInput.value=style.x||0;yInput.value=style.y||0;alignInput.value=style.align||'';markSelected();
  }
  function renderArrange(){
@@ -3228,44 +3279,66 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    arrange.appendChild(group);
   });
  }
- function renderEditor(){applySettings();renderTargetOptions();renderArrange();markSelected()}
- function setStyle(p,v){if(!selectedKey)return;mutate(()=>{const style={...(draft.styles[selectedKey]||{})};if(v===''||v===0)delete style[p];else style[p]=v;draft.styles[selectedKey]=style})}
+ function renderEditor(){applySettings();renderTargetOptions();renderArrange();markSelected();historyButtons()}
+ function setStyle(p,v){if(!selectedKey)return;mutate(()=>{const style={...(draft.styles[selectedKey]||{})};if(v===''||(v===0&&['x','y'].includes(p)))delete style[p];else style[p]=v;draft.styles[selectedKey]=style})}
  xInput.addEventListener('change',()=>setStyle('x',offset(xInput.value)));
  yInput.addEventListener('change',()=>setStyle('y',offset(yInput.value)));
  alignInput.addEventListener('change',()=>setStyle('align',alignInput.value));
+ bgInput.addEventListener('input',()=>setStyle('backgroundColor',bgInput.value));
+ borderInput.addEventListener('input',()=>setStyle('borderColor',borderInput.value));
+ radiusInput.addEventListener('change',()=>setStyle('radius',radiusInput.value===''?'':Math.max(0,Math.min(60,Number(radiusInput.value)||0))));
+ paddingInput.addEventListener('change',()=>setStyle('padding',paddingInput.value===''?'':Math.max(0,Math.min(48,Number(paddingInput.value)||0))));
+ $('pt-admin-reset-element').addEventListener('click',()=>{if(selectedKey)mutate(()=>{delete draft.styles[selectedKey];delete draft.texts[selectedKey]})});
+ $('pt-admin-reset-position').addEventListener('click',()=>{if(selectedKey)mutate(()=>{const st=draft.styles[selectedKey]||{};delete st.x;delete st.y})});
  $('pt-admin-dock').addEventListener('click',()=>dialog.classList.toggle('pt-admin-left'));
  function selectNode(n){if(!n)return;selectedKey=n.dataset.ptAdminKey;renderTargetOptions();markSelected();setStatus('Selected: '+(targetByKey(selectedKey)?.label||selectedKey))}
  app.addEventListener('click',e=>{
   if(!live())return;
-  if(e.target.closest('nav a[data-page]')&&!e.altKey)return;
+  if(e.target.closest('nav a[data-page]')&&(navigateMode||e.ctrlKey||e.metaKey)&&!e.altKey)return;
+  if(suppressClick){e.preventDefault();e.stopImmediatePropagation();suppressClick=false;return;}
   e.preventDefault();e.stopImmediatePropagation();selectNode(e.target.closest('[data-pt-admin-key]'));
  },true);
  ['pointerdown','keydown','submit','change','input','contextmenu','dragstart'].forEach(type=>app.addEventListener(type,e=>{
   if(!live())return;
-  if(type==='pointerdown'&&e.target.closest('nav a[data-page]'))return;
+  if(type==='pointerdown'&&e.target.closest('nav a[data-page]')&&navigateMode)return;
   if(type==='keydown'&&e.key==='Tab')return;
   if(type==='pointerdown'&&e.target.matches('.card[data-pt-admin-key]'))return;
   if(type==='pointerdown'){e.preventDefault();return}
   e.preventDefault();e.stopImmediatePropagation();
  },true));
- let moving=null;
+ let moving=null,suppressClick=false;
  app.addEventListener('pointerdown',e=>{
-  if(!live()||e.button!==0||!e.target.matches('.card[data-pt-admin-key]'))return;
-  moving={card:e.target,x:e.clientX,y:e.clientY,pointer:e.pointerId};e.preventDefault();
+  if(!live()||navigateMode||e.button!==0)return;
+  const node=e.target.closest('[data-pt-admin-key]');if(!node)return;
+  selectNode(node);const style=draft.styles[node.dataset.ptAdminKey]||{};
+  moving={node,x:e.clientX,y:e.clientY,pointer:e.pointerId,key:node.dataset.ptAdminKey,baseX:Number(style.x)||0,baseY:Number(style.y)||0,reorder:node.matches('.card')&&!e.shiftKey,started:false,previous:clone(draft)};
+  e.preventDefault();
+ },true);
+ document.addEventListener('pointermove',e=>{
+  const m=moving;if(!m||!live()||e.pointerId!==m.pointer)return;
+  const dx=e.clientX-m.x,dy=e.clientY-m.y;if(!m.started&&Math.hypot(dx,dy)<5)return;
+  if(!m.started){m.started=true;pushUndo()}
+  if(m.reorder)return;
+  const style=draft.styles[m.key]||{};style.x=offset(m.baseX+dx);style.y=offset(m.baseY+dy);draft.styles[m.key]=style;
+  if(getComputedStyle(m.node).display==='inline')m.node.style.display='inline-block';
+  m.node.style.translate=style.x+'px '+style.y+'px';xInput.value=style.x;yInput.value=style.y;
  },true);
  document.addEventListener('pointerup',e=>{
   if(!moving)return;const m=moving;moving=null;
-  if(!live()||e.pointerId!==m.pointer||Math.hypot(e.clientX-m.x,e.clientY-m.y)<8)return;
-  const card=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card[data-pt-admin-key]');
-  if(!card||card===m.card||card.parentElement!==m.card.parentElement)return;
-  const group=card.parentElement;if(!groups().includes(group))return;
-  const keys=groupCards(group).map(n=>n.dataset.ptAdminKey),from=keys.indexOf(m.card.dataset.ptAdminKey),to=keys.indexOf(card.dataset.ptAdminKey);
-  if(from<0||to<0)return;pushUndo();keys.splice(to,0,keys.splice(from,1)[0]);draft.orders[groupKey(group)]=keys;
-  selectedKey=m.card.dataset.ptAdminKey;renderEditor();setStatus('Panel moved. Save to keep it.');
+  if(!live()||e.pointerId!==m.pointer||!m.started)return;
+  suppressClick=true;setTimeout(()=>suppressClick=false,300);
+  if(m.reorder){
+   const card=document.elementFromPoint(e.clientX,e.clientY)?.closest('.card[data-pt-admin-key]'),group=m.node.parentElement;
+   if(!card||card===m.node||card.parentElement!==group||!groups().includes(group)){undoStack.pop();historyButtons();return}
+   const keys=groupCards(group).map(n=>n.dataset.ptAdminKey),from=keys.indexOf(m.key),to=keys.indexOf(card.dataset.ptAdminKey);
+   if(from<0||to<0){undoStack.pop();historyButtons();return}
+   keys.splice(to,0,keys.splice(from,1)[0]);draft.orders[groupKey(group)]=keys;
+  }
+  selectedKey=m.key;renderEditor();setStatus('Position updated. Save to keep it.');
  },true);
- document.addEventListener('pointercancel',()=>{moving=null},true);
+ document.addEventListener('pointercancel',()=>{if(moving?.started){draft=moving.previous;undoStack.pop();renderEditor()}moving=null},true);
  function mutate(change){
-  pushUndo();change();loadTargetControls();applySettings();renderArrange();setStatus('Preview updated. Save to keep it.');
+  pushUndo();change();applySettings();loadTargetControls();renderArrange();setStatus('Preview updated. Save to keep it.');
  }
  targetSelect.addEventListener('change',()=>{selectedKey=targetSelect.value;loadTargetControls()});
  textInput.addEventListener('input',()=>{
@@ -3278,22 +3351,23 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  colorInput.addEventListener('input',()=>mutate(()=>{const style={...(draft.styles[selectedKey]||{})};style.color=colorInput.value;draft.styles[selectedKey]=style}));
  window.ptAdminUndo=function(){
   if(!undoStack.length){setStatus('Nothing to undo.');return}
-  draft=undoStack.pop();renderEditor();setStatus('Last editor change undone.');
+  redoStack.push(clone(draft));draft=undoStack.pop();renderEditor();setStatus('Last editor change undone.');
  };
+ window.ptAdminRedo=function(){if(!redoStack.length)return;undoStack.push(clone(draft));draft=redoStack.pop();renderEditor();setStatus('Change restored.')};
  window.ptAdminSave=function(){
-  try{localStorage.setItem(storageKey(),JSON.stringify(draft));undoStack=[];setStatus('Saved on this device for '+ptCurrentUser+'.')}
+  try{localStorage.setItem(storageKey(),JSON.stringify(draft));undoStack=[];redoStack=[];historyButtons();setStatus('Saved on this device for '+ptCurrentUser+'.')}
   catch{setStatus('Could not save settings. Free some device storage and try again.')}
  };
  window.ptAdminReset=function(){
   pushUndo();draft=emptySettings();renderEditor();setStatus('Default layout previewed. Undo or Save. Tracker records are unchanged.')
  };
  window.ptAdminClose=function(){
-  app.classList.remove('pt-admin-live');draft=readSettings();undoStack=[];applySettings();markSelected();dialog.close();
+  app.classList.remove('pt-admin-live');draft=readSettings();undoStack=[];redoStack=[];applySettings();markSelected();dialog.close();
  };
  window.ptAdminOpen=function(){
   if(!ptCurrentUser||$('trackerApp')?.hidden)return;
   if(dialog.open)return;
-  draft=readSettings();undoStack=[];dialog.show();app.classList.add('pt-admin-live');renderEditor();setStatus('Click supported text or panels. Save keeps visual settings only.');
+  draft=readSettings();undoStack=[];redoStack=[];setNavigate(false);dialog.show();app.classList.add('pt-admin-live');renderEditor();setStatus('Click supported text or panels. Save keeps visual settings only.');
  };
  window.ptAdminApplySaved=function(){
   if(!ptCurrentUser)return;
@@ -3307,7 +3381,11 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  };
  if(ptCurrentUser&&!$('trackerApp')?.hidden)window.ptAdminApplySaved();
  dialog.addEventListener('cancel',e=>{e.preventDefault();window.ptAdminClose()});
- document.addEventListener('keydown',e=>{if(live()&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();window.ptAdminClose()}},true);
+ document.addEventListener('keydown',e=>{
+  if(!live())return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();window.ptAdminClose();return}
+  if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())&&!e.target.matches('input,textarea,select')){e.preventDefault();e.stopImmediatePropagation();if(e.key.toLowerCase()==='y'||e.shiftKey)window.ptAdminRedo();else window.ptAdminUndo()}
+ },true);
  let commandBuffer='',commandTimer=0;
  document.addEventListener('keydown',event=>{
   if(!ptCurrentUser||$('trackerApp')?.hidden||dialog.open||event.ctrlKey||event.metaKey||event.altKey)return;
