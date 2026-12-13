@@ -1,0 +1,28 @@
+name: Live UI editor regression
+on:
+  push:
+    branches: [feature/live-ui-editor]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Existing tracker regression tests
+        run: |
+          node tests/history-pdf-month.cjs
+          node tests/habit-pdf-layout.cjs
+          node tests/habit-notes.cjs
+      - name: Live editor browser regression
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/tracker-server.log 2>&1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
+          node tests/live-ui-editor.cjs
