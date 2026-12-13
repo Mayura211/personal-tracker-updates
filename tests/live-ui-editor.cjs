@@ -64,7 +64,7 @@ const assert=require('node:assert/strict');
   const rows=page.locator('#pt-admin-arrange [data-page="habits--top"] .pt-admin-item');
   await rows.nth(0).dragTo(rows.nth(1));
   assert.deepEqual(await order(),[initial[1],initial[0],initial[2]]);
-  await page.locator('#pt-admin-dialog button').filter({hasText:'Reset'}).click();
+  await page.locator('#pt-admin-dialog').getByRole('button',{name:'Reset',exact:true}).click();
   assert.deepEqual(await order(),initial);
   await page.locator('#pt-admin-dialog button').filter({hasText:'Undo'}).click();
   assert.deepEqual(await order(),[initial[1],initial[0],initial[2]]);
