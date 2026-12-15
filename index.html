@@ -477,6 +477,7 @@ input,select{background:var(--surface);color:var(--dark)}
 .habit-pct{font-size:9px;font-weight:800;color:var(--green);width:38px;text-align:center}
 .cell{display:flex;align-items:center;justify-content:center;height:30px}
 .cell input{width:16px;height:16px;accent-color:var(--accent);padding:0;cursor:pointer}
+.cell input.pt-missed-star{accent-color:#dc2626}
 .weekend{background:var(--s2)}
 .summary{display:flex;justify-content:space-between;border-top:1px solid var(--line);
  padding-top:12px;margin-top:12px;font-size:12px;font-weight:700}
@@ -1582,7 +1583,7 @@ function renderHabits(){
    }
    const note=ptHabitNote(h,hYear,hMonth,d);
    html+=`<div class="cell pt-note-cell ${weekend?'weekend':''} ${isFuture?'locked':isT?'today':''}">
-    <input type="checkbox" ${isHabitChecked(hYear,hMonth,h,d)?'checked':''} ${isFuture?'disabled title="Future date – locked"':''}
+    <input type="checkbox" class="${dk<t&&ptMustDoStars(h)>0&&!isHabitChecked(hYear,hMonth,h,d)?'pt-missed-star':''}" ${isHabitChecked(hYear,hMonth,h,d)?'checked':''} ${isFuture?'disabled title="Future date – locked"':''}
      onchange="toggleHabit('${h.id}',${d},this.checked)" aria-label="${esc(h.name)} day ${d}">
     ${isFuture?'':`<button type="button" class="pt-note-btn ${note?'has-note':''}" data-note-habit="${esc(h.id)}" data-note-day="${d}" title="${esc(note||'Add daily note')}" aria-label="${esc((note?'Edit note: ':'Add note: ')+h.name+' day '+d)}">${note?'▤':'＋'}</button>`}
    </div>`;
@@ -3445,7 +3446,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 </script>
 
 <script>
-const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.3' };
+const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.8' };
 let ptUpdateRequest = null;
 let ptUpdateGeneration = 0;
 let ptLastUpdateAttempt = 0;
