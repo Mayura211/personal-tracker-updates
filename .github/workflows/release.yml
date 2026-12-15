@@ -71,6 +71,10 @@ jobs:
         run: node tests/habit-pdf-layout.cjs
       - name: Test habit notes and Must Do priorities
         run: node tests/habit-notes.cjs
+      - name: Test missed priority checkbox outline and version sync
+        run: node tests/missed-star-outline.cjs
+      - name: Test updater download retries
+        run: python -I tests/test_updater_retry.py
       - name: Install build dependencies
         run: python -m pip install -r requirements.txt
       - name: Build application

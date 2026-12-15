@@ -1,13 +1,16 @@
 """Download and verify this application's public GitHub release."""
 import hashlib
+import http.client
 import json
 import os
 import re
 import shutil
+import ssl
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +48,26 @@ def open_url(url):
     return urllib.request.urlopen(request, timeout=30)
 
 
+# Temporary network/TLS failures (for example SSL DECRYPTION_FAILED_OR_BAD_RECORD_MAC)
+# get up to MAX_ATTEMPTS tries, each on a brand-new connection, with a short pause.
+RETRY_DELAYS = (1.0, 3.0)  # seconds to wait before attempt 2 and attempt 3
+MAX_ATTEMPTS = len(RETRY_DELAYS) + 1
+
+
+class DownloadVerificationError(ValueError):
+    """Downloaded bytes did not match the release; a fresh download may fix it."""
+
+
+def is_transient(error):
+    """True only for temporary network/TLS problems that are worth retrying."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code == 429 or error.code >= 500
+    return isinstance(error, (
+        DownloadVerificationError, ssl.SSLError, ConnectionError, TimeoutError,
+        http.client.HTTPException, urllib.error.URLError,
+    ))
+
+
 class Updater:
     def __init__(self, current_version):
         self.current_version = current_version
@@ -77,11 +100,25 @@ class Updater:
         threading.Thread(target=self._download, daemon=True).start()
         return self.update_download_status()
 
+    def _with_retries(self, action, label):
+        """Run action(); retry temporary failures on a fresh connection."""
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            try:
+                return action()
+            except Exception as error:
+                if attempt == MAX_ATTEMPTS or not is_transient(error):
+                    raise
+                self._set(progress=0, message=f'{label} interrupted. Retrying ({attempt + 1} of {MAX_ATTEMPTS})…')
+                time.sleep(RETRY_DELAYS[attempt - 1])
+
     def _download(self):
         temporary = None
         try:
-            with open_url(API_URL) as response:
-                release = json.loads(response.read(2 * 1024 * 1024))
+            def read_release():
+                with open_url(API_URL) as response:
+                    return json.loads(response.read(2 * 1024 * 1024))
+
+            release = self._with_retries(read_release, 'Update check')
             tag = release['tag_name']
             if version_tuple(tag) <= version_tuple(self.current_version):
                 self._set(status='current', message='This version is up to date.')
@@ -100,23 +137,32 @@ class Updater:
             self.directory.mkdir(parents=True, exist_ok=True)
             target = self.directory / f'PersonalTracker-{tag}.exe'
             temporary = target.with_suffix('.part')
-            hasher = hashlib.sha256()
-            received = 0
-            with open_url(url) as response, temporary.open('wb') as output:
-                if not response.url.startswith('https://'):
-                    raise ValueError('Update requires a secure connection.')
-                while True:
-                    chunk = response.read(256 * 1024)
-                    if not chunk:
-                        break
-                    received += len(chunk)
-                    if received > size:
-                        raise ValueError('The update size does not match the release.')
-                    output.write(chunk)
-                    hasher.update(chunk)
-                    self._set(progress=min(99, int(received * 100 / size)), message='Downloading update…')
-            if received != size or hasher.hexdigest() != expected:
-                raise ValueError('Update verification failed. Please download again.')
+
+            def fetch():
+                # Every attempt starts clean: new connection, empty file, new hash.
+                hasher = hashlib.sha256()
+                received = 0
+                try:
+                    with open_url(url) as response, temporary.open('wb') as output:
+                        if not response.url.startswith('https://'):
+                            raise ValueError('Update requires a secure connection.')
+                        while True:
+                            chunk = response.read(256 * 1024)
+                            if not chunk:
+                                break
+                            received += len(chunk)
+                            if received > size:
+                                raise DownloadVerificationError('The update size does not match the release.')
+                            output.write(chunk)
+                            hasher.update(chunk)
+                            self._set(progress=min(99, int(received * 100 / size)), message='Downloading update…')
+                    if received != size or hasher.hexdigest() != expected:
+                        raise DownloadVerificationError('Update verification failed. Please download again.')
+                except BaseException:
+                    temporary.unlink(missing_ok=True)
+                    raise
+
+            self._with_retries(fetch, 'Download')
             temporary.replace(target)
             self.installer, self.digest = target, expected
             self._set(status='ready', progress=100, message='Update downloaded and verified. Ready to install.')
