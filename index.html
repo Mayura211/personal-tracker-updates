@@ -642,6 +642,9 @@ nav{flex-wrap:wrap}
 #habits .pt-habit-mode{margin:0 0 9px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:9px}
 #habits .pt-habit-guide{margin:0 0 10px;background:var(--s2);border:1px solid var(--line);border-radius:10px;padding:9px}
 #habits .pt-habit-mode button,#habits .pt-habit-guide button{min-height:32px}
+#habits .pt-habit-guide select{max-width:100%;min-height:32px;padding:6px 8px;font-size:11px;border-radius:7px}
+#habits .pt-habit-good-status{flex-basis:100%;min-height:1.4em;font-size:11px;color:var(--muted)}
+#habits .pt-habit-good-status[data-error="true"]{color:var(--red)}
 #habits .grid-scroll{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:11px 8px 7px}
 #habits .habit-pct{display:inline-block;width:auto;min-width:39px;padding:5px 6px;border-radius:7px;background:var(--s2);border:1px solid var(--line)}
 #habits .summary{background:var(--s2);border:1px solid var(--line);border-radius:9px;margin-top:13px;padding:12px 13px}
@@ -676,12 +679,14 @@ nav{flex-wrap:wrap}
 .pt-motivation-disclosure{width:min(520px,100%);padding:0;border:0;border-radius:0;background:transparent;color:var(--dark);font-size:11px}
 .pt-motivation-disclosure summary{padding:4px 0;color:var(--green);font-weight:700;cursor:pointer}
 .pt-motivation-disclosure summary::marker{color:var(--muted);font-size:10px}
-.pt-motivation-lead{display:block;margin:4px 0 5px;color:var(--dark);font-size:12px}
+.pt-motivation-lead{display:block;flex:1;min-width:0;overflow-wrap:anywhere;margin:4px 0 5px;color:var(--dark);font-size:12px}
 .pt-motivation-options{display:grid;gap:0}
 .pt-motivation-option{display:flex;align-items:center;gap:8px}
-.pt-motivation-option-text{display:block;flex:1;min-width:0;margin:4px 0 5px;color:var(--dark);font-size:12px;font-weight:700}
-.pt-motivation-delete{display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:transparent;color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
-.pt-motivation-delete:hover,.pt-motivation-delete:focus-visible{background:var(--sel);color:var(--dark);outline:1px solid var(--line)}
+.pt-motivation-option-text{display:block;flex:1;min-width:0;overflow-wrap:anywhere;margin:4px 0 5px;color:var(--dark);font-size:12px;font-weight:700}
+.pt-motivation-option[hidden],#pt-motivation-empty[hidden]{display:none}
+#pt-motivation-empty{margin:4px 0;color:var(--muted);font-size:11px}
+.pt-motivation-edit,.pt-motivation-delete{display:grid;place-items:center;flex:0 0 18px;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:transparent;color:var(--muted);font-size:14px;line-height:1;cursor:pointer}
+.pt-motivation-edit:hover,.pt-motivation-edit:focus-visible,.pt-motivation-delete:hover,.pt-motivation-delete:focus-visible{background:var(--sel);color:var(--dark);outline:1px solid var(--line)}
 .pt-motivation-footer{display:flex;justify-content:flex-end;padding:2px 0 3px}
 .pt-motivation-add{display:grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:3px;background:transparent;color:var(--green);font-size:16px;font-weight:600;line-height:1;cursor:pointer}
 .pt-motivation-add:hover,.pt-motivation-add:focus-visible{background:var(--sel);outline:1px solid var(--line)}
@@ -869,7 +874,12 @@ nav{flex-wrap:wrap}
     <label for="pt-habit-good-level">Good Level</label>
     <input id="pt-habit-good-level" type="number" min="0" max="100" step="1" value="50" inputmode="numeric" aria-label="Custom good level percentage" onkeydown="if(event.key==='Enter')ptApplyHabitGoodLevel()">
     <span>% of habits</span>
+    <select id="pt-habit-good-scope" aria-label="Apply Good Level to">
+     <option value="month">This month only</option>
+     <option value="future">This and future months</option>
+    </select>
     <button type="button" onclick="ptApplyHabitGoodLevel()">Apply</button>
+    <small id="pt-habit-good-status" class="pt-habit-good-status" role="status" aria-live="polite"></small>
    </div>
    <div class="chart"><canvas id="habitLine"></canvas></div>
    <div id="habitGoodLevel" class="label" hidden></div>
@@ -885,7 +895,12 @@ nav{flex-wrap:wrap}
   <div class="pt-note-legend">
    <details id="pt-checklist-motivation" class="pt-motivation-disclosure" open>
     <summary id="pt-motivation-summary">Checklist motivation</summary>
-    <strong class="pt-motivation-lead" id="pt-motivation-lead"></strong>
+    <div id="pt-motivation-lead-row" class="pt-motivation-option">
+     <strong class="pt-motivation-lead" id="pt-motivation-lead"></strong>
+     <button type="button" class="pt-motivation-edit" aria-label="Edit first motivation" title="Edit this motivation" onclick="ptEditChecklistMotivation(0)">✎</button>
+     <button type="button" class="pt-motivation-delete" aria-label="Delete first motivation" title="Delete this motivation" onclick="ptDeleteChecklistMotivation(0)">×</button>
+    </div>
+    <p id="pt-motivation-empty" hidden>No motivations yet. Use + to add one.</p>
     <div id="pt-motivation-options" class="pt-motivation-options" aria-label="Motivation options"></div>
     <div class="pt-motivation-footer">
      <button type="button" class="pt-motivation-add" aria-label="Add a motivation" title="Add a motivation" onclick="ptAddChecklistMotivation()">+</button>
@@ -1107,26 +1122,41 @@ const $=id=>document.getElementById(id);
 const PT_CHECKLIST_MOTIVATION_DEFAULT='Skip the star, do 100 push-ups';
 const PT_CHECKLIST_MOTIVATIONS_KEY='pt_checklist_motivations';
 const PT_CHECKLIST_MOTIVATION_SELECTED_KEY='pt_checklist_motivation_selected';
-function ptChecklistMotivations(){
+// Keep the old additional-items storage intact for compatibility. This record
+// stores the complete editable list (including an intentionally empty list).
+const PT_CHECKLIST_MOTIVATION_LIST_KEY='pt_checklist_motivations_v2';
+function ptCleanChecklistMotivations(items){
+ const seen=new Set(),clean=[];
+ for(const value of items){
+  if(typeof value!=='string')continue;
+  const text=value.trim(),key=text.toLowerCase();
+  if(!text||text.length>160||seen.has(key))continue;
+  seen.add(key);clean.push(text);
+ }
+ return clean;
+}
+function ptChecklistMotivationState(){
+ try{
+  const current=JSON.parse(localStorage.getItem(PT_CHECKLIST_MOTIVATION_LIST_KEY)||'null');
+  if(current&&Array.isArray(current.items))return {items:ptCleanChecklistMotivations(current.items),managedLead:current.managedLead===true};
+ }catch(e){}
  let saved=[];
  try{saved=JSON.parse(localStorage.getItem(PT_CHECKLIST_MOTIVATIONS_KEY)||'[]')}catch(e){}
  if(!Array.isArray(saved))saved=[];
- const seen=new Set([PT_CHECKLIST_MOTIVATION_DEFAULT.toLowerCase()]);
- return [PT_CHECKLIST_MOTIVATION_DEFAULT,...saved.filter(value=>{
-  if(typeof value!=='string')return false;
-  const text=value.trim();
-  if(!text||text.length>160||seen.has(text.toLowerCase()))return false;
-  seen.add(text.toLowerCase());return true;
- })];
+ return {items:ptCleanChecklistMotivations([PT_CHECKLIST_MOTIVATION_DEFAULT,...saved]),managedLead:false};
 }
+function ptChecklistMotivations(){return ptChecklistMotivationState().items}
 function ptRenderChecklistMotivation(){
- const details=$('pt-checklist-motivation'),summary=$('pt-motivation-summary'),lead=$('pt-motivation-lead'),list=$('pt-motivation-options');
- if(!details||!summary||!lead||!list)return;
- const options=ptChecklistMotivations();
- lead.textContent=PT_CHECKLIST_MOTIVATION_DEFAULT;
+ const details=$('pt-checklist-motivation'),summary=$('pt-motivation-summary'),lead=$('pt-motivation-lead'),list=$('pt-motivation-options'),leadRow=$('pt-motivation-lead-row'),empty=$('pt-motivation-empty');
+ if(!details||!summary||!lead||!list||!leadRow||!empty)return;
+ const state=ptChecklistMotivationState(),options=state.items;
+ lead.textContent=options[0]||'';
  lead.dataset.ptAdminKey='pt-motivation-lead';
+ if(state.managedLead)lead.removeAttribute('data-pt-admin-original-text');
+ leadRow.hidden=!options.length;
+ empty.hidden=!!options.length;
  summary.textContent='Checklist motivation · '+options.length+' item'+(options.length===1?'':'s');
- list.innerHTML=options.slice(1).map((value,index)=>'<div class="pt-motivation-option"><span class="pt-motivation-option-text">'+esc(value)+'</span><button type="button" class="pt-motivation-delete" aria-label="Delete added motivation" title="Delete this motivation" onclick="ptDeleteChecklistMotivation('+index+')">×</button></div>').join('');
+ list.innerHTML=options.slice(1).map((value,index)=>'<div class="pt-motivation-option"><span class="pt-motivation-option-text">'+esc(value)+'</span><button type="button" class="pt-motivation-edit" aria-label="Edit added motivation" title="Edit this motivation" onclick="ptEditChecklistMotivation('+(index+1)+')">✎</button><button type="button" class="pt-motivation-delete" aria-label="Delete added motivation" title="Delete this motivation" onclick="ptDeleteChecklistMotivation('+(index+1)+')">×</button></div>').join('');
 }
 function ptSelectChecklistMotivation(button){
  const value=button&&button.dataset?button.dataset.value:'';
@@ -1134,31 +1164,56 @@ function ptSelectChecklistMotivation(button){
  try{localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,value)}catch(e){}
  ptRenderChecklistMotivation();
 }
+function ptSaveChecklistMotivations(state,selected){
+ try{localStorage.setItem(PT_CHECKLIST_MOTIVATION_LIST_KEY,JSON.stringify(state))}
+ catch(e){window.alert('Your changes could not be saved on this device.');return false}
+ // The list is the source of truth; the old selection is only a preference.
+ try{
+  if(selected)localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,selected);
+  else localStorage.removeItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY);
+ }catch(e){}
+ ptRenderChecklistMotivation();
+ return true;
+}
 function ptAddChecklistMotivation(){
  const raw=window.prompt('Add a checklist motivation (up to 160 characters):');
  if(raw===null)return;
  const value=raw.trim();
  if(!value)return;
  if(value.length>160){window.alert('Please keep the motivation to 160 characters or fewer.');return}
- const options=ptChecklistMotivations();
+ const state=ptChecklistMotivationState(),options=state.items;
  const existing=options.find(item=>item.toLowerCase()===value.toLowerCase());
  if(!existing)options.push(value);
- try{
-  localStorage.setItem(PT_CHECKLIST_MOTIVATIONS_KEY,JSON.stringify(options.slice(1)));
-  localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,existing||value);
- }catch(e){window.alert('This motivation could not be saved on this device.');return}
- ptRenderChecklistMotivation();
+ if(options.length===1&&!existing&&value!==PT_CHECKLIST_MOTIVATION_DEFAULT)state.managedLead=true;
+ ptSaveChecklistMotivations(state,existing||value);
+}
+function ptEditChecklistMotivation(index){
+ const i=Number(index),state=ptChecklistMotivationState(),options=state.items;
+ if(!Number.isInteger(i)||i<0||i>=options.length)return;
+ const previous=options[i];
+ const visible=i===0?($('pt-motivation-lead')?.textContent||previous):previous;
+ const raw=window.prompt('Edit checklist motivation (up to 160 characters):',visible);
+ if(raw===null)return;
+ const value=raw.trim();
+ if(!value){window.alert('Please enter a motivation.');return}
+ if(value.length>160){window.alert('Please keep the motivation to 160 characters or fewer.');return}
+ if(options.some((item,j)=>j!==i&&item.toLowerCase()===value.toLowerCase())){window.alert('This motivation already exists.');return}
+ options[i]=value;
+ if(i===0)state.managedLead=true;
+ let selected;
+ try{selected=localStorage.getItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY)}catch(e){}
+ ptSaveChecklistMotivations(state,selected===previous||!options.includes(selected)?value:selected);
 }
 function ptDeleteChecklistMotivation(index){
- const savedIndex=Number(index),options=ptChecklistMotivations(),saved=options.slice(1);
- if(!Number.isInteger(savedIndex)||savedIndex<0||savedIndex>=saved.length)return;
- const removed=saved[savedIndex];
- saved.splice(savedIndex,1);
- try{
-  localStorage.setItem(PT_CHECKLIST_MOTIVATIONS_KEY,JSON.stringify(saved));
-  if(localStorage.getItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY)===removed)localStorage.setItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY,PT_CHECKLIST_MOTIVATION_DEFAULT);
- }catch(e){window.alert('This motivation could not be removed on this device.');return}
- ptRenderChecklistMotivation();
+ const i=Number(index),state=ptChecklistMotivationState(),options=state.items;
+ if(!Number.isInteger(i)||i<0||i>=options.length)return;
+ const removed=options[i];
+ if(!window.confirm('Delete this checklist motivation?'))return;
+ options.splice(i,1);
+ if(i===0)state.managedLead=true;
+ let selected;
+ try{selected=localStorage.getItem(PT_CHECKLIST_MOTIVATION_SELECTED_KEY)}catch(e){}
+ ptSaveChecklistMotivations(state,selected===removed||!options.includes(selected)?options[0]:selected);
 }
 ptRenderChecklistMotivation();
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -1612,7 +1667,8 @@ function renderHabits(){
 
  makeChart('habitRing','doughnut',['Completed','Remaining'],
   [pct,100-pct],{cutout:'82%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.label+': '+c.parsed+'%'}}}});
- const habitMax=habits.length,goodPct=ptChartPrefs.habitGoodPct;
+ ptSyncHabitGoodLevel();
+ const habitMax=habits.length,goodPct=ptHabitGoodLevel(hYear,hMonth);
  const goodCount=Math.ceil(habitMax*goodPct/100);
  const goodLabel=$('habitGoodLevel');
  goodLabel.hidden=!habits.length;
@@ -1752,7 +1808,7 @@ function makeChart(id,type,labels,data,o={}){
 function ptRenderHabitPerformanceChart(daily,habits,cutoff){
  if(typeof Chart==='undefined')return;
  const id='habitLine';if(charts[id])charts[id].destroy();
- const mode=ptChartPrefs.habitStyle,max=Math.max(1,habits.length),color=cssVar('--c-line');
+ const mode=ptChartPrefs.habitStyle,max=Math.max(1,habits.length),color=cssVar('--c-line'),goodPct=ptHabitGoodLevel(hYear,hMonth);
  const values=daily.map((v,i)=>dateKey(hYear,hMonth,i+1)<=cutoff?v:null);
  charts[id]=new Chart($(id),{
   type:'bar',data:{labels:daily.map((_,i)=>i+1),datasets:[
@@ -1766,7 +1822,7 @@ function ptRenderHabitPerformanceChart(daily,habits,cutoff){
    responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
    layout:{padding:{top:12,right:8}},
    plugins:{legend:{display:false},
-    ptReferenceLines:{lines:habits.length?[{value:habits.length*ptChartPrefs.habitGoodPct/100,label:'Good level ('+ptChartPrefs.habitGoodPct+'%)',color:'#477b55'}]:[]},
+    ptReferenceLines:{lines:habits.length?[{value:habits.length*goodPct/100,label:'Good level ('+goodPct+'%)',color:'#477b55'}]:[]},
     tooltip:{enabled:true,filter:item=>mode==='both'?item.datasetIndex===0:true,
      callbacks:{label:c=>' '+c.parsed.y+' habits completed'}}},
    scales:{
@@ -1865,6 +1921,57 @@ function studySeries(records,view,y,m){
 // User-specific chart display settings; existing study/sleep data is unchanged.
 const PT_CHART_DEFAULTS=Object.freeze({habitStyle:'both',habitGoodPct:50,studyStyle:'both',sleepStyle:'both',studyGoal:2,sleepLow:6,sleepMid:7,sleepHigh:8});
 let ptChartPrefs={...PT_CHART_DEFAULTS};
+// The previous account-wide percentage is an immutable legacy fallback.
+// Explicit monthly overrides win over the latest dated carry-forward setting.
+let ptHabitGoodLevels=null;
+let ptHabitGoodControlPeriod='';
+function ptHabitGoodMonthKey(year,month){
+ return String(year).padStart(4,'0')+'-'+String(month+1).padStart(2,'0');
+}
+function ptValidGoodPct(value){return Number.isInteger(value)&&value>=0&&value<=100}
+function ptValidateHabitGoodLevels(value){
+ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ const validMap=v=>object(v)&&Object.entries(v).every(([k,p])=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k)&&ptValidGoodPct(p));
+ if(!object(value)||!ptValidGoodPct(value.baseline)||!validMap(value.monthly)||!validMap(value.carry))throw Error('Invalid Habit Good Level settings');
+ return {baseline:value.baseline,monthly:{...value.monthly},carry:{...value.carry}};
+}
+function ptHabitGoodConfig(){
+ return ptHabitGoodLevels||{baseline:ptChartPrefs.habitGoodPct,monthly:{},carry:{}};
+}
+function ptHabitGoodResolution(year,month,config=ptHabitGoodConfig()){
+ const key=ptHabitGoodMonthKey(year,month);
+ if(Object.prototype.hasOwnProperty.call(config.monthly,key))return {value:config.monthly[key],source:'month',key};
+ const carryKey=Object.keys(config.carry).filter(k=>k<=key).sort().pop();
+ if(carryKey)return {value:config.carry[carryKey],source:'carry',key:carryKey};
+ return {value:config.baseline,source:'default',key:null};
+}
+function ptHabitGoodLevel(year,month){return ptHabitGoodResolution(year,month).value}
+function ptSetHabitGoodConfig(config,year,month,value,carry){
+ if(!ptValidGoodPct(value))throw Error('Invalid Good Level percentage');
+ const key=ptHabitGoodMonthKey(year,month),next=ptValidateHabitGoodLevels(config);
+ next.monthly[key]=value;
+ if(carry)next.carry[key]=value;
+ return next;
+}
+function ptHabitGoodPeriodName(key){
+ const [year,month]=key.split('-').map(Number);
+ return monthNames[month-1]+' '+year;
+}
+function ptSyncHabitGoodLevel(force=false){
+ const field=$('pt-habit-good-level'),scope=$('pt-habit-good-scope'),status=$('pt-habit-good-status');
+ if(!field||!scope||!status)return;
+ const key=ptHabitGoodMonthKey(hYear,hMonth),identity=(ptCurrentUser||'guest')+':'+key;
+ if(force||identity!==ptHabitGoodControlPeriod){
+  const resolved=ptHabitGoodResolution(hYear,hMonth);
+  ptHabitGoodControlPeriod=identity;
+  field.value=resolved.value;field.setCustomValidity('');scope.value='month';
+  // Never allow a carry-forward edit on a historical month to rewrite other past months.
+  const futureOption=scope.querySelector('option[value="future"]');
+  if(futureOption)futureOption.disabled=key<today().slice(0,7);
+  status.dataset.error='false';
+  status.textContent=ptHabitGoodPeriodName(key)+' · '+(resolved.source==='month'?'Saved monthly level':resolved.source==='carry'?'Carried forward from '+ptHabitGoodPeriodName(resolved.key):'Default level');
+ }
+}
 function ptChartKey(){
  return 'pt_chart_preferences_'+(typeof ptCurrentUser==='string'&&ptCurrentUser?ptCurrentUser:'guest');
 }
@@ -1914,7 +2021,7 @@ function ptLoadChartPrefs(){
  }catch(e){}
  const inputs=[['pt-study-goal',ptChartPrefs.studyGoal],['pt-sleep-low',ptChartPrefs.sleepLow],['pt-sleep-mid',ptChartPrefs.sleepMid],['pt-sleep-high',ptChartPrefs.sleepHigh]];
  for(const [id,value] of inputs){const input=$(id);if(input)input.value=ptDurationInputValue(value);}
- const goodPctInput=$('pt-habit-good-level');if(goodPctInput)goodPctInput.value=ptChartPrefs.habitGoodPct;
+ ptSyncHabitGoodLevel(true);
  ptSyncChartStyle('habit');ptSyncChartStyle('study');ptSyncChartStyle('sleep');
  const m1=$('pt-study-chart-message'),m2=$('pt-sleep-chart-message');
  if(m1)m1.textContent='';if(m2)m2.textContent='';
@@ -1947,9 +2054,17 @@ function ptApplyHabitGoodLevel(){
   return;
  }
  field.setCustomValidity('');
- ptChartPrefs.habitGoodPct=value;
- ptSaveChartPrefs();
- renderHabits();
+ if(!ptCurrentUser)return;
+ const carry=$('pt-habit-good-scope').value==='future'&&ptHabitGoodMonthKey(hYear,hMonth)>=today().slice(0,7),previous=ptHabitGoodLevels;
+ ptHabitGoodLevels=ptSetHabitGoodConfig(ptHabitGoodConfig(),hYear,hMonth,value,carry);
+ try{ptPersist()}
+ catch(e){
+  ptHabitGoodLevels=previous;
+  const status=$('pt-habit-good-status');status.dataset.error='true';status.textContent='Could not save Good Level. Your previous settings were kept.';
+  return;
+ }
+ ptSyncHabitGoodLevel(true);renderHabits();
+ $('pt-habit-good-status').textContent='Saved for '+monthNames[hMonth]+' '+hYear+(carry?' and future months (unless customized).':'. Other months are unchanged.');
 }
 function ptApplyStudyGoal(){
  const goal=ptParseDurationInput($('pt-study-goal').value);
@@ -2234,7 +2349,8 @@ function validateBackup(data){
  return {
   pt_habits_map:Object.fromEntries(Object.entries(map).map(([key,list])=>[key,normalize(list)])),
   pt_checks:data.checks,pt_studies:normalize(data.studies),pt_sleeps:normalize(data.sleeps),
-  pt_achievements:{...achState,...achievements}
+  pt_achievements:{...achState,...achievements},
+  ...(data.habitGoodLevels===undefined?{}:{pt_habit_good_levels:ptValidateHabitGoodLevels(data.habitGoodLevels)})
  };
 }
 
@@ -2250,10 +2366,12 @@ $('importFile').onchange=e=>{
   let data;
   try{data=validateBackup(JSON.parse(reader.result))}
   catch{alert('Invalid backup file. Your saved records were kept.');return}
+  if(!Object.prototype.hasOwnProperty.call(data,'pt_habit_good_levels')&&ptHabitGoodLevels)data.pt_habit_good_levels=ptHabitGoodLevels;
   try{ptPersist(data)}
   catch{alert('Could not save the backup. Your saved records were kept.');return}
   habitsMap=data.pt_habits_map;checks=data.pt_checks;
   studies=data.pt_studies;sleeps=data.pt_sleeps;achState=data.pt_achievements;
+  ptHabitGoodLevels=data.pt_habit_good_levels||null;ptSyncHabitGoodLevel(true);
   evaluateAchievements();renderHabits();renderStudy();renderSleep();
   alert('Backup imported successfully.');
  };
@@ -2269,7 +2387,7 @@ function exportHabitPDF(){
  const daily=Array.from({length:days},(_,i)=>dateKey(hYear,hMonth,i+1)<=cutoff?ptDoneOn(hYear,hMonth,i+1):0);
  const scheduledDaily=Array.from({length:days},(_,i)=>habits.filter(h=>scheduled(h,hYear,hMonth,i+1)).length);
  const done=sum(daily),possible=sum(scheduledDaily),completion=possible?Math.round(done/possible*100):0;
- const mode=ptChartPrefs.habitStyle||'both';
+ const mode=ptChartPrefs.habitStyle||'both',goodPct=ptHabitGoodLevel(hYear,hMonth);
  // Match Daily Habit Checklist's right-hand "Days %" for EVERY habit.
  // Pie wedges are normalized visual weights; displayed values remain the actual
  // per-habit Days %, which are not parts of one 100% total.
@@ -2337,7 +2455,7 @@ function exportHabitPDF(){
  if(habits.length){
   stroke([68,143,87]);doc.setLineWidth(.45);doc.setLineDashPattern([1.8,1.2],0);
   doc.line(20,73,29,73);doc.setLineDashPattern([],0);
-  text('Good Level '+ptChartPrefs.habitGoodPct+'%',31,74,7.5,true);
+  text('Good Level '+goodPct+'%',31,74,7.5,true);
  }
  text('Habits completed',277,74,7.5,false,{align:'right'});
  const X=i=>px+(i+.5)*pw/days,Y=v=>py+ph-v/max*ph;
@@ -2368,7 +2486,7 @@ function exportHabitPDF(){
  }
  // Draw the reference last so it stays visible above bars.
  if(habits.length){
-  const gy=Y(habits.length*ptChartPrefs.habitGoodPct/100);
+  const gy=Y(habits.length*goodPct/100);
   stroke([68,143,87]);doc.setLineWidth(.45);doc.setLineDashPattern([1.8,1.2],0);
   doc.line(px,gy,px+pw,gy);doc.setLineDashPattern([],0);
  }
@@ -2735,10 +2853,13 @@ function ptLoadUser(u){
   habitsMap=hmRaw;
  }
  checks=read('pt_checks','{}');studies=read('pt_studies','[]');sleeps=read('pt_sleeps','[]');achState=read('pt_achievements','{}');
+ ptHabitGoodLevels=null;
+ try{const stored=read('pt_habit_good_levels','null');if(stored!==null)ptHabitGoodLevels=ptValidateHabitGoodLevels(stored)}catch(e){}
  if(!checks||typeof checks!=='object')checks={};if(!Array.isArray(studies))studies=[];if(!Array.isArray(sleeps))sleeps=[];if(!achState||typeof achState!=='object')achState={};
 }
 function ptPersist(data={
- pt_habits_map:habitsMap,pt_checks:checks,pt_studies:studies,pt_sleeps:sleeps,pt_achievements:achState
+ pt_habits_map:habitsMap,pt_checks:checks,pt_studies:studies,pt_sleeps:sleeps,pt_achievements:achState,
+ ...(ptHabitGoodLevels?{pt_habit_good_levels:ptHabitGoodLevels}:{})
 }){
  if(!ptCurrentUser)return;
  localStorage.setItem(`pt_snapshot_${ptCurrentUser}`,JSON.stringify(data));
@@ -2861,7 +2982,7 @@ function savePdf(doc,filename){
 }
 
 exportData=function(){
- const data={schemaVersion:3,app:'Personal Tracker',username:ptCurrentUser,habitsMap,checks,studies,sleeps,achievements:achState,exportedAt:new Date().toISOString()};
+ const data={schemaVersion:3,app:'Personal Tracker',username:ptCurrentUser,habitsMap,checks,studies,sleeps,achievements:achState,habitGoodLevels:ptHabitGoodConfig(),exportedAt:new Date().toISOString()};
  const text=JSON.stringify(data,null,2);
  const filename=`personal-tracker-${ptCurrentUser}-${today()}.json`;
  return saveExport(filename,text,()=>{
@@ -3144,14 +3265,16 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
  const props=['fontFamily','fontSize','fontWeight','color','translate','textAlign','display','backgroundColor','borderColor','borderRadius','padding'];
  const offset=v=>Math.max(-400,Math.min(400,Math.round(Number(v)||0)));
  const bgInput=$('pt-admin-bg'),borderInput=$('pt-admin-border'),radiusInput=$('pt-admin-radius'),paddingInput=$('pt-admin-padding');
- const renameExcluded=new Set(['signedInAs','themeBtn','hMonth','hYear','hPercent','hTotal','habitGoodLevel','studyFormTitle','sleepFormTitle','studySaveBtn','sleepSaveBtn','studyTotal','studySessions','studyAverage','studyBest','sleepTotal','sleepAverage','sleepGood','sleepDays','pt-live-clock']);
+ const renameExcluded=new Set(['pt-habit-good-status','signedInAs','themeBtn','hMonth','hYear','hPercent','hTotal','habitGoodLevel','studyFormTitle','sleepFormTitle','studySaveBtn','sleepSaveBtn','studyTotal','studySessions','studyAverage','studyBest','sleepTotal','sleepAverage','sleepGood','sleepDays','pt-live-clock']);
  const dynamicSelector='#habitGrid,#habitMeters,#habitTop,#habitWeeks,#studyWeeks,#sleepWeeks,#studyHistoryGroups,#sleepHistoryGroups,#pt-motivation-options,canvas,table,.habit-grid,.week-cards,.history-summary,[role="status"],.mini-cal';
  const textNodes=new WeakMap();
  function renameable(n){
+  if(n.id==='pt-motivation-lead'&&ptChecklistMotivationState().managedLead)return false;
   return !renameExcluded.has(n.id)&&!n.closest(dynamicSelector)&&n.matches('h1,h2,h3,h4,p,small,label,summary,button,a,.label,.card-title,span,strong')&&
    [...n.childNodes].some(c=>c.nodeType===3&&c.nodeValue.trim())&&!n.matches('.ring-value,.month,.year')&&!n.closest('.account-actions span,.pt-update-bar');
  }
  function rememberText(n){
+  if(n.id==='pt-motivation-lead'&&ptChecklistMotivationState().managedLead){n.removeAttribute('data-pt-admin-original-text');return}
   if(n.id==='pt-motivation-summary'){n.dataset.ptAdminOriginalText='Checklist motivation';return}
   if(!renameable(n)&&!n.hasAttribute('data-pt-admin-original-text'))return;
   if(!textNodes.has(n)){
@@ -3418,6 +3541,8 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
    const settings=live()?draft:readSettings();
    const title=settings.texts['live-id-pt-motivation-summary']??'Checklist motivation';
    setDisplayText(summary,String(title).slice(0,120));
+   const lead=$('pt-motivation-lead');
+   if(lead&&!ptChecklistMotivationState().managedLead&&Object.prototype.hasOwnProperty.call(settings.texts,'pt-motivation-lead'))lead.textContent=String(settings.texts['pt-motivation-lead']).slice(0,120);
   }
   return result;
  };
@@ -3451,7 +3576,7 @@ if(active&&ptAccounts()[active]){ptCurrentUser=active;ptLoadUser(active);ptEnter
 </script>
 
 <script>
-const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.9' };
+const PT_UPDATE_CONFIG = { owner: 'Mayura211', repo: 'personal-tracker-updates', version: '1.1.10' };
 let ptUpdateRequest = null;
 let ptUpdateGeneration = 0;
 let ptLastUpdateAttempt = 0;

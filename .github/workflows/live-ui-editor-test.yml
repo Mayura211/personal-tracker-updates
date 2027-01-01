@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -21,8 +23,17 @@ jobs:
           node tests/history-pdf-month.cjs
           node tests/habit-pdf-layout.cjs
           node tests/habit-notes.cjs
+          node tests/habit-good-level.cjs
+          node tests/checklist-motivation.cjs
+          node tests/missed-star-outline.cjs
+      - name: Extract previous production version for upgrade test
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git show "$BASE_SHA:index.html" > legacy-index.html
       - name: Live editor browser regression
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/tracker-server.log 2>&1 &
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/index.html -o /dev/null && break; sleep 1; done
           node tests/live-ui-editor.cjs
+          if [ -f legacy-index.html ]; then node tests/upgrade-data.cjs; fi

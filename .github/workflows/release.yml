@@ -2,14 +2,18 @@ name: Build Windows installer
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
-  group: tracker-release
+  group: tracker-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
+    permissions:
+      contents: read
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +47,7 @@ jobs:
           assert 'daysPct:ptHabitDaysPercent(h,hYear,hMonth)' in pdf, 'Pie does not use checklist Days percent'
           assert '.sort((a,b)=>b.daysPct-a.daysPct' in pdf, 'Habit ranking must use Days percent'
           assert "const percent=habit.daysPct+'%'" in pdf, 'Legend must display exact Days percent'
-          assert 'ptChartPrefs.habitGoodPct/100' in pdf, 'PDF chart must use custom Good Level'
+          assert 'goodPct=ptHabitGoodLevel(hYear,hMonth)' in pdf and 'habits.length*goodPct/100' in pdf, 'PDF chart must use the selected month’s Good Level'
           assert 'function ptApplyHabitGoodLevel' in script, 'Missing Good Level setting'
           assert 'function ptHabitDaysPercent' in script, 'Missing shared Days percent formula'
           assert 'function drawSlice' in pdf, 'Colored habit pie renderer missing'
@@ -73,6 +77,10 @@ jobs:
         run: node tests/habit-notes.cjs
       - name: Test missed priority checkbox outline and version sync
         run: node tests/missed-star-outline.cjs
+      - name: Test monthly Good Level and checklist motivation rules
+        run: |
+          node tests/habit-good-level.cjs
+          node tests/checklist-motivation.cjs
       - name: Test updater download retries
         run: python -I tests/test_updater_retry.py
       - name: Install build dependencies
@@ -90,6 +98,18 @@ jobs:
           name: PersonalTracker-Windows
           path: installer/PersonalTracker_Setup.exe
           if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: PersonalTracker-Windows
+          path: installer
       - name: Publish new version
         shell: pwsh
         env:
