@@ -9,6 +9,7 @@ sandbox.self=sandbox; sandbox.window=sandbox;
 vm.createContext(sandbox);vm.runInContext(lib,sandbox);
 const RealPDF=sandbox.jspdf.jsPDF;
 const fn=html.slice(html.indexOf('function exportHabitPDF(){'),html.indexOf('// ACHIEVEMENT ENGINE'));
+const guide=html.slice(html.indexOf('function ptHabitGoodMonthKey('),html.indexOf('function ptHabitGoodPeriodName('));
 let result;
 function render(count,mode,good,zero=false,days=31){
  const habits=Array.from({length:count},(_,i)=>({name:'Habit '+(i+1)+' long name example',pct:zero?0:(i===count-1?0:Math.max(1,100-i*4))}));
@@ -33,11 +34,12 @@ function render(count,mode,good,zero=false,days=31){
   dateKey:(y,m,d)=>'2026-01-'+String(d).padStart(2,'0'),
   ptDoneOn:(y,m,d)=>zero?0:Math.min(count,d%7),
   scheduled:()=>true,ptHabitDaysPercent:h=>h.pct,
-  sum:a=>a.reduce((x,y)=>x+y,0),ptChartPrefs:{habitStyle:mode,habitGoodPct:good},
+  sum:a=>a.reduce((x,y)=>x+y,0),ptChartPrefs:{habitStyle:mode,habitGoodPct:17},
+  ptHabitGoodLevels:{baseline:17,monthly:{'2026-01':good},carry:{}},
   savePdf:(doc,name)=>{assert.equal(doc.getNumberOfPages(),1);const bytes=doc.output('arraybuffer');assert(bytes.byteLength>1000);result={name,texts,bytes};},
   alert:v=>{throw Error(v);}
  });
- vm.runInContext(fn+'\nexportHabitPDF();',context);
+ vm.runInContext(guide+'\n'+fn+'\nexportHabitPDF();',context);
  assert.equal(JSON.stringify(habits),before);
  assert.equal(result.name,'habit-tracker-January-2026.pdf');
  assert(texts.includes('Page 1 of 1'));
